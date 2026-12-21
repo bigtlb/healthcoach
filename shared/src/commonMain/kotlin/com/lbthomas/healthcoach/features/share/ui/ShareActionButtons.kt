@@ -1,4 +1,4 @@
-package com.lbthomas.healthcoach.features.share
+package com.lbthomas.healthcoach.features.share.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -12,10 +12,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lbthomas.healthcoach.core.enums.GraphTimeFrame
 import com.lbthomas.healthcoach.core.enums.ShareImageType
 import com.lbthomas.healthcoach.core.getPlatform
 import com.lbthomas.healthcoach.core.share.ShareApi
@@ -24,6 +25,8 @@ import com.lbthomas.healthcoach.core.share.buildFacebookUrl
 import com.lbthomas.healthcoach.core.share.buildRedditUrl
 import com.lbthomas.healthcoach.core.share.buildMastodonUrl
 import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
+import com.lbthomas.healthcoach.features.share.ShareDialogViewModel
+import com.lbthomas.healthcoach.features.weight.data.WeightEntryData
 
 /**
  * Data class for a share platform option.
@@ -224,54 +227,54 @@ fun ShareActionButtons(
 // ============================================================================
 
 private object PreviewShareActionViewModel : ShareDialogViewModel {
-    override var selectedTimeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame =
-        com.lbthomas.healthcoach.core.enums.GraphTimeFrame.ONE_MONTH
+    override var selectedTimeFrame: GraphTimeFrame =
+        GraphTimeFrame.ONE_MONTH
     override var showAbsoluteWeight: Boolean = true
     override var imageType: ShareImageType = ShareImageType.CHART
     override var mastodonInstance: String = "mastodon.social"
     override var shareText: String = "My 30-day weight progress:\n185.2 → 178.6 lbs"
     override var dateRange: String = "Oct 22, 2023 - Nov 21, 2023"
-    override var filteredEntries: List<com.lbthomas.healthcoach.features.weight.data.WeightEntryData> = emptyList()
+    override var filteredEntries: List<WeightEntryData> = emptyList()
     override var hasData: Boolean = true
-    override fun onTimeFrameChanged(timeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame) {}
+    override fun onTimeFrameChanged(timeFrame: GraphTimeFrame) {}
     override fun onShowAbsoluteWeightChanged(show: Boolean) {}
     override fun onImageTypeChanged(type: ShareImageType) {}
     override fun onMastodonInstanceChanged(instance: String) {}
-    override fun renderImage(): androidx.compose.ui.graphics.ImageBitmap? = null
+    override fun renderImage(): ImageBitmap? = null
 }
 
 private object PreviewShareActionViewModelNoImage : ShareDialogViewModel {
-    override var selectedTimeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame =
-        com.lbthomas.healthcoach.core.enums.GraphTimeFrame.ONE_MONTH
+    override var selectedTimeFrame: GraphTimeFrame =
+        GraphTimeFrame.ONE_MONTH
     override var showAbsoluteWeight: Boolean = true
     override var imageType: ShareImageType = ShareImageType.NONE
     override var mastodonInstance: String = "mastodon.social"
     override var shareText: String = "My 30-day weight progress:\n185.2 → 178.6 lbs"
     override var dateRange: String = "Oct 22, 2023 - Nov 21, 2023"
-    override var filteredEntries: List<com.lbthomas.healthcoach.features.weight.data.WeightEntryData> = emptyList()
+    override var filteredEntries: List<WeightEntryData> = emptyList()
     override var hasData: Boolean = true
-    override fun onTimeFrameChanged(timeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame) {}
+    override fun onTimeFrameChanged(timeFrame: GraphTimeFrame) {}
     override fun onShowAbsoluteWeightChanged(show: Boolean) {}
     override fun onImageTypeChanged(type: ShareImageType) {}
     override fun onMastodonInstanceChanged(instance: String) {}
-    override fun renderImage(): androidx.compose.ui.graphics.ImageBitmap? = null
+    override fun renderImage(): ImageBitmap? = null
 }
 
 private object PreviewShareActionViewModelDisabled : ShareDialogViewModel {
-    override var selectedTimeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame =
-        com.lbthomas.healthcoach.core.enums.GraphTimeFrame.ONE_MONTH
+    override var selectedTimeFrame: GraphTimeFrame =
+        GraphTimeFrame.ONE_MONTH
     override var showAbsoluteWeight: Boolean = true
     override var imageType: ShareImageType = ShareImageType.CHART
     override var mastodonInstance: String = "mastodon.social"
     override var shareText: String = ""
     override var dateRange: String = ""
-    override var filteredEntries: List<com.lbthomas.healthcoach.features.weight.data.WeightEntryData> = emptyList()
+    override var filteredEntries: List<WeightEntryData> = emptyList()
     override var hasData: Boolean = false
-    override fun onTimeFrameChanged(timeFrame: com.lbthomas.healthcoach.core.enums.GraphTimeFrame) {}
+    override fun onTimeFrameChanged(timeFrame: GraphTimeFrame) {}
     override fun onShowAbsoluteWeightChanged(show: Boolean) {}
     override fun onImageTypeChanged(type: ShareImageType) {}
     override fun onMastodonInstanceChanged(instance: String) {}
-    override fun renderImage(): androidx.compose.ui.graphics.ImageBitmap? = null
+    override fun renderImage(): ImageBitmap? = null
 }
 
 @Preview(name = "Action Buttons - With Image (Chart)")

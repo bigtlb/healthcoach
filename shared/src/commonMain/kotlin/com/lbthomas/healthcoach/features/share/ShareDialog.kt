@@ -23,6 +23,12 @@ import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.share.ChartImageRenderer
 import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
 import com.lbthomas.healthcoach.core.ui.VerticalScrollbarBox
+import com.lbthomas.healthcoach.features.share.ui.ShareActionButtons
+import com.lbthomas.healthcoach.features.share.ui.ShareImageTypeSelector
+import com.lbthomas.healthcoach.features.share.ui.SharePreviewCard
+import com.lbthomas.healthcoach.features.share.ui.ShareTimeFrameSlider
+import com.lbthomas.healthcoach.features.share.ui.ShareWarningCard
+import com.lbthomas.healthcoach.features.share.ui.ShowWeightValuesToggle
 import com.lbthomas.healthcoach.features.weight.data.WeightEntryData
 import kotlinx.datetime.LocalDate
 
@@ -30,11 +36,11 @@ import kotlinx.datetime.LocalDate
  * Main Share Dialog.
  *
  * Assembles the following component composables (each in its own file with @Preview functions):
- * - [ShareTimeFrameSlider] — time period notch slider
- * - [ShareImageTypeSelector] — Text / Icon / Chart selector with weight privacy toggle
- * - [SharePreviewCard] — live text preview card
- * - [ShareWarningCard] — no-data warning
- * - [ShareActionButtons] — footer action buttons (Share, Copy, browser links, Mastodon config)
+ * - [com.lbthomas.healthcoach.features.share.ui.ShareTimeFrameSlider] — time period notch slider
+ * - [com.lbthomas.healthcoach.features.share.ui.ShareImageTypeSelector] — Text / Icon / Chart selector with weight privacy toggle
+ * - [com.lbthomas.healthcoach.features.share.ui.SharePreviewCard] — live text preview card
+ * - [com.lbthomas.healthcoach.features.share.ui.ShareWarningCard] — no-data warning
+ * - [com.lbthomas.healthcoach.features.share.ui.ShareActionButtons] — footer action buttons (Share, Copy, browser links, Mastodon config)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

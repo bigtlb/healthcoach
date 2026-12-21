@@ -1,4 +1,4 @@
-package com.lbthomas.healthcoach.features.share
+package com.lbthomas.healthcoach.features.share.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -9,12 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lbthomas.healthcoach.core.enums.ShareImageType
@@ -22,6 +22,7 @@ import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
 import com.lbthomas.healthcoach.features.weight.data.WeightEntryData
 import healthcoach.shared.generated.resources.Res
 import healthcoach.shared.generated.resources.scales
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.painterResource
 
 // Matches the HealthCoach pink scale color used in ChartImageRenderer
@@ -69,21 +70,21 @@ fun SharePreviewCard(
                                 Text(
                                     text = "${summaryParts[0]}:",
                                     style = MaterialTheme.typography.bodyLarge,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Text(
                                     text = summaryParts[1].trim(),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             } else {
                                 Text(
                                     text = shareText,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -92,7 +93,7 @@ fun SharePreviewCard(
                                     text = dateRange,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -165,8 +166,8 @@ fun MiniChartPreview(
             val y = padding + (usableH * i / gridLines)
             drawLine(
                 color = gridColor,
-                start = androidx.compose.ui.geometry.Offset(padding, y),
-                end = androidx.compose.ui.geometry.Offset(w - padding, y),
+                start = Offset(padding, y),
+                end = Offset(w - padding, y),
                 strokeWidth = 1f
             )
         }
@@ -183,7 +184,7 @@ fun MiniChartPreview(
             val x = if (dateRange == 0L) w / 2 else padding + (usableW * (dateDay - minDate).toFloat() / dateRange)
             val weightNorm = ((weights[index] - minWeight) / weightRange).toFloat()
             val y = padding + usableH * (1f - weightNorm)
-            androidx.compose.ui.geometry.Offset(x, y)
+            Offset(x, y)
         }
 
         // Draw line segments
@@ -265,23 +266,23 @@ fun ShareWarningCard(
 // ============================================================================
 
 private val previewWeightEntries = listOf(
-    WeightEntryData("1", kotlinx.datetime.LocalDate(2023, 10, 15), 83.5),
-    WeightEntryData("2", kotlinx.datetime.LocalDate(2023, 10, 22), 82.8),
-    WeightEntryData("3", kotlinx.datetime.LocalDate(2023, 10, 29), 82.1),
-    WeightEntryData("4", kotlinx.datetime.LocalDate(2023, 11, 5), 81.4),
-    WeightEntryData("5", kotlinx.datetime.LocalDate(2023, 11, 12), 80.7),
-    WeightEntryData("6", kotlinx.datetime.LocalDate(2023, 11, 19), 80.0),
-    WeightEntryData("7", kotlinx.datetime.LocalDate(2023, 11, 21), 79.4)
+    WeightEntryData("1", LocalDate(2023, 10, 15), 83.5),
+    WeightEntryData("2", LocalDate(2023, 10, 22), 82.8),
+    WeightEntryData("3", LocalDate(2023, 10, 29), 82.1),
+    WeightEntryData("4", LocalDate(2023, 11, 5), 81.4),
+    WeightEntryData("5", LocalDate(2023, 11, 12), 80.7),
+    WeightEntryData("6", LocalDate(2023, 11, 19), 80.0),
+    WeightEntryData("7", LocalDate(2023, 11, 21), 79.4)
 )
 
 private val previewWeightGainEntries = listOf(
-    WeightEntryData("1", kotlinx.datetime.LocalDate(2023, 10, 15), 79.4),
-    WeightEntryData("2", kotlinx.datetime.LocalDate(2023, 10, 22), 80.0),
-    WeightEntryData("3", kotlinx.datetime.LocalDate(2023, 10, 29), 80.7),
-    WeightEntryData("4", kotlinx.datetime.LocalDate(2023, 11, 5), 81.4),
-    WeightEntryData("5", kotlinx.datetime.LocalDate(2023, 11, 12), 82.1),
-    WeightEntryData("6", kotlinx.datetime.LocalDate(2023, 11, 19), 82.8),
-    WeightEntryData("7", kotlinx.datetime.LocalDate(2023, 11, 21), 83.5)
+    WeightEntryData("1", LocalDate(2023, 10, 15), 79.4),
+    WeightEntryData("2", LocalDate(2023, 10, 22), 80.0),
+    WeightEntryData("3", LocalDate(2023, 10, 29), 80.7),
+    WeightEntryData("4", LocalDate(2023, 11, 5), 81.4),
+    WeightEntryData("5", LocalDate(2023, 11, 12), 82.1),
+    WeightEntryData("6", LocalDate(2023, 11, 19), 82.8),
+    WeightEntryData("7", LocalDate(2023, 11, 21), 83.5)
 )
 
 @Preview(name = "Preview Card - With Weights Chart")
