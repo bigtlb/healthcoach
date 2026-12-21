@@ -1,0 +1,39 @@
+name: macOS Test Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare macOS build environment
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout selected ref
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Record checked-out revision
+        shell: bash
+        run: |
+          commit_sha="$(git rev-parse HEAD)"
+          {
+            echo "### macOS test build source"
+            echo ""
+            echo "- Ref: \`${GITHUB_REF}\`"
+            echo "- Commit SHA: \`${commit_sha}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
