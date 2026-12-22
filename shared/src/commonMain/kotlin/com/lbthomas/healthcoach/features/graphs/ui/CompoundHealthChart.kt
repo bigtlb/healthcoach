@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
 import com.lbthomas.healthcoach.core.theme.extendedColors
+import com.lbthomas.healthcoach.core.theme.themeGraphTokens
 import com.lbthomas.healthcoach.features.graphs.data.BpGraphPoint
 import com.lbthomas.healthcoach.features.graphs.data.CalorieGraphPoint
 import com.lbthomas.healthcoach.features.graphs.ui.components.*
@@ -118,8 +119,9 @@ internal fun CompoundHealthChart(
     val bpDiastolicColor = extColors.graphDiastolic.color
     val bpPulseColor = extColors.graphPulse.color
     val calorieColor = extColors.graphCalories.color
-    val maintenanceLineColor = MaterialTheme.colorScheme.outline
-    val targetLineColor = MaterialTheme.colorScheme.primary
+    val graphTokens = MaterialTheme.themeGraphTokens
+    val maintenanceLineColor = graphTokens.maintenanceReference
+    val targetLineColor = graphTokens.targetReference
 
     // Dynamic Y-axis Step Calculations (multiples of 5 or 50 adapted to data range)
     val weightMinY = remember(weightEntries, weightUnit) {

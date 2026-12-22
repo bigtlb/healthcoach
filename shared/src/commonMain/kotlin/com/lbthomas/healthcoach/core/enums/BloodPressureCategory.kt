@@ -1,36 +1,28 @@
 package com.lbthomas.healthcoach.core.enums
 
-import androidx.compose.ui.graphics.Color
-
 enum class BloodPressureCategory(
     val title: String,
-    val description: String,
-    val color: Color
+    val description: String
 ) {
     NORMAL(
         title = "Normal",
-        description = "Normal: Systolic less than 120 and Diastolic less than 80 mm Hg",
-        color = Color(0xFF7CB342) // Green
+        description = "Normal: Systolic less than 120 and Diastolic less than 80 mm Hg"
     ),
     ELEVATED(
         title = "Elevated",
-        description = "Elevated: Systolic 120–129 and Diastolic less than 80 mm Hg",
-        color = Color(0xFFFBC02D) // Yellow
+        description = "Elevated: Systolic 120–129 and Diastolic less than 80 mm Hg"
     ),
     STAGE_1_HYPERTENSION(
         title = "Stage 1 Hypertension",
-        description = "Stage 1 Hypertension: Systolic 130–139 or Diastolic 80–89 mm Hg",
-        color = Color(0xFFF57C00) // Orange
+        description = "Stage 1 Hypertension: Systolic 130–139 or Diastolic 80–89 mm Hg"
     ),
     STAGE_2_HYPERTENSION(
         title = "Stage 2 Hypertension",
-        description = "Stage 2 Hypertension: Systolic 140 or higher or Diastolic 90 or higher mm Hg",
-        color = Color(0xFFD32F2F) // Red
+        description = "Stage 2 Hypertension: Systolic 140 or higher or Diastolic 90 or higher mm Hg"
     ),
     HYPERTENSIVE_CRISIS(
         title = "Hypertensive Crisis",
-        description = "Hypertensive Crisis: Systolic higher than 180 and/or Diastolic higher than 120 mm Hg",
-        color = Color(0xFF880E4F) // Dark Burgundy / Purple
+        description = "Hypertensive Crisis: Systolic higher than 180 and/or Diastolic higher than 120 mm Hg"
     );
 
     companion object {

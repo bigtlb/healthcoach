@@ -138,8 +138,8 @@ class SettingsViewModel {
         updateSettings { it.copy(appearance = it.appearance.copy(themeMode = themeMode)) }
     }
 
-    fun setAppTheme(theme: AppTheme) {
-        updateSettings { it.copy(appearance = it.appearance.copy(appTheme = theme)) }
+    fun setAppTheme(themeId: String) {
+        updateSettings { it.copy(appearance = it.appearance.copy(appTheme = themeId)) }
     }
 
     fun setUiScale(scale: Float) {

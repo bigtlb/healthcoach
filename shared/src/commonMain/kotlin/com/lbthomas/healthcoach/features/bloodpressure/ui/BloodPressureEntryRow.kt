@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lbthomas.healthcoach.core.enums.BloodPressureCategory
 import com.lbthomas.healthcoach.core.theme.extendedColors
+import com.lbthomas.healthcoach.core.theme.themeGraphTokens
 import com.lbthomas.healthcoach.core.ui.Tooltip
 import com.lbthomas.healthcoach.core.utils.DOW
 import com.lbthomas.healthcoach.core.utils.formatTime
@@ -74,18 +76,23 @@ fun BloodPressureEntryRow(
 
 @Composable
 internal fun CategoryIndicator(category: BloodPressureCategory) {
+    val categoryColor = category.themeColor()
     Tooltip(tooltip = category.description) {
         Box(
             modifier = Modifier
                 .width(10.dp)
                 .height(36.dp)
                 .background(
-                    color = category.color,
+                    color = categoryColor,
                     shape = RoundedCornerShape(4.dp)
                 )
         )
     }
 }
+
+@Composable
+internal fun BloodPressureCategory.themeColor(): Color =
+    MaterialTheme.themeGraphTokens.bloodPressureCategories[name] ?: MaterialTheme.colorScheme.error
 
 @Suppress("DefaultLocale")
 @Composable

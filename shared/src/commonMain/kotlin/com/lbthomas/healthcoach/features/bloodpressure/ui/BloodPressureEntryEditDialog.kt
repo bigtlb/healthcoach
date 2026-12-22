@@ -290,12 +290,13 @@ fun BloodPressureEntryEditDialog(
                 // AHA Category indicator preview
                 if (isSystolicValid && isDiastolicValid) {
                     val category = BloodPressureCategory.fromReadings(parsedSystolic, parsedDiastolic)
+                    val categoryColor = category.themeColor()
                     Tooltip(category.description) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(8.dp),
-                            color = category.color.copy(alpha = 0.2f),
-                            border = BorderStroke(1.dp, category.color)
+                            color = categoryColor.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, categoryColor)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -304,7 +305,7 @@ fun BloodPressureEntryEditDialog(
                                 Box(
                                     modifier = Modifier
                                         .size(12.dp)
-                                        .background(category.color, RoundedCornerShape(6.dp))
+                                        .background(categoryColor, RoundedCornerShape(6.dp))
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(

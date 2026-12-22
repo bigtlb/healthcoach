@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "MUSTARD",
+  "light": {
+    "graphWeight": { "color": "#1E88E5", "onColor": "#FFFFFF", "colorContainer": "#D3E4FF", "onColorContainer": "#1D4875" },
+    "graphSystolic": { "color": "#F57C00", "onColor": "#FFFFFF", "colorContainer": "#FFDCC6", "onColorContainer": "#6E390D" },
+    "graphDiastolic": { "color": "#4CAF50", "onColor": "#FFFFFF", "colorContainer": "#BCF0B4", "onColorContainer": "#235024" },
+    "graphPulse": { "color": "#E040FB", "onColor": "#FFFFFF", "colorContainer": "#FFD6FE", "onColorContainer": "#613766" },
+    "graphCalories": { "color": "#2E7D32", "onColor": "#FFFFFF", "colorContainer": "#C8E6C9", "onColorContainer": "#00390B" },
+    "weightIncrease": { "color": "#FF0000", "onColor": "#FFFFFF", "colorContainer": "#FFDAD6", "onColorContainer": "#410002" },
+    "weightDecrease": { "color": "#2E7D32", "onColor": "#FFFFFF", "colorContainer": "#C8E6C9", "onColorContainer": "#00390B" },
+    "weightNoChange": { "color": "#0000FF", "onColor": "#FFFFFF", "colorContainer": "#D7E3FF", "onColorContainer": "#001D40" },
+    "maintenanceReference": "#7F7667",
+    "targetReference": "#7A590C",
+    "bloodPressureCategories": {
+      "NORMAL": "#7CB342",
+      "ELEVATED": "#FBC02D",
+      "STAGE_1_HYPERTENSION": "#F57C00",
+      "STAGE_2_HYPERTENSION": "#D32F2F",
+      "HYPERTENSIVE_CRISIS": "#880E4F"
+    }
+  },
+  "dark": {
+    "graphWeight": { "color": "#1E88E5", "onColor": "#00315B", "colorContainer": "#1D4875", "onColorContainer": "#D3E4FF" },
+    "graphSystolic": { "color": "#F57C00", "onColor": "#502400", "colorContainer": "#6E390D", "onColorContainer": "#FFDCC6" },
+    "graphDiastolic": { "color": "#4CAF50", "onColor": "#0A390F", "colorContainer": "#235024", "onColorContainer": "#BCF0B4" },
+    "graphPulse": { "color": "#E040FB", "onColor": "#49204E", "colorContainer": "#613766", "onColorContainer": "#FFD6FE" },
+    "graphCalories": { "color": "#81C784", "onColor": "#0C390C", "colorContainer": "#235021", "onColorContainer": "#BCF0B1" },
+    "weightIncrease": { "color": "#FF5449", "onColor": "#690005", "colorContainer": "#93000A", "onColorContainer": "#FFDAD6" },
+    "weightDecrease": { "color": "#81C784", "onColor": "#0C390C", "colorContainer": "#235021", "onColorContainer": "#BCF0B1" },
+    "weightNoChange": { "color": "#64B5F6", "onColor": "#002F65", "colorContainer": "#1E4684", "onColorContainer": "#D7E3FF" },
+    "maintenanceReference": "#9A8F80",
+    "targetReference": "#ECC06C",
+    "bloodPressureCategories": {
+      "NORMAL": "#7CB342",
+      "ELEVATED": "#FBC02D",
+      "STAGE_1_HYPERTENSION": "#F57C00",
+      "STAGE_2_HYPERTENSION": "#D32F2F",
+      "HYPERTENSIVE_CRISIS": "#880E4F"
+    }
+  }
+}

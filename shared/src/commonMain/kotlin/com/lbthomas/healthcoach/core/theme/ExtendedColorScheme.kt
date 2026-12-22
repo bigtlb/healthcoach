@@ -27,11 +27,39 @@ data class ExtendedColorScheme(
     val weightNoChange: ColorFamily,
 )
 
-val LocalExtendedColorScheme = staticCompositionLocalOf<ExtendedColorScheme> {
-    defaultExtendedLight
-}
+private val unspecifiedColorFamily = ColorFamily(
+    color = Color.Unspecified,
+    onColor = Color.Unspecified,
+    colorContainer = Color.Unspecified,
+    onColorContainer = Color.Unspecified
+)
+
+private val unspecifiedExtendedColors = ExtendedColorScheme(
+    graphWeight = unspecifiedColorFamily,
+    graphSystolic = unspecifiedColorFamily,
+    graphDiastolic = unspecifiedColorFamily,
+    graphPulse = unspecifiedColorFamily,
+    graphCalories = unspecifiedColorFamily,
+    weightIncrease = unspecifiedColorFamily,
+    weightDecrease = unspecifiedColorFamily,
+    weightNoChange = unspecifiedColorFamily
+)
+
+private val unspecifiedThemeGraphTokens = ThemeGraphTokens(
+    extendedColors = unspecifiedExtendedColors,
+    maintenanceReference = Color.Unspecified,
+    targetReference = Color.Unspecified,
+    bloodPressureCategories = emptyMap()
+)
+
+val LocalThemeGraphTokens = staticCompositionLocalOf { unspecifiedThemeGraphTokens }
+
+val MaterialTheme.themeGraphTokens: ThemeGraphTokens
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalThemeGraphTokens.current
 
 val MaterialTheme.extendedColors: ExtendedColorScheme
     @Composable
     @ReadOnlyComposable
-    get() = LocalExtendedColorScheme.current
+    get() = themeGraphTokens.extendedColors

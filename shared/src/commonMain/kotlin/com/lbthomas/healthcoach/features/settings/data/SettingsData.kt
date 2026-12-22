@@ -20,7 +20,7 @@ data class AccessibilitySettings(
 @Serializable
 data class AppearanceSettings(
     val adaptiveDisplay: Boolean = true,
-    val appTheme: AppTheme = AppTheme.DEFAULT,
+    val appTheme: String = AppTheme.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val bodyTextSize: FontSizePreference = FontSizePreference.MEDIUM,
     val labelTextSize: FontSizePreference = FontSizePreference.MEDIUM

@@ -3,6 +3,7 @@ package com.lbthomas.healthcoach.features.settings
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -45,6 +46,20 @@ class SettingsStoreSerializationTest {
             assertTrue(savedSettings.contains("1024"))
         } finally {
             settingsFile.delete()
+        }
+    }
+
+    @Test
+    fun legacyThemeIdsRemainReadableAsStrings() {
+        listOf("DEFAULT", "BLUE", "GREEN", "TEAL").forEach { themeId ->
+            val settingsFile = File.createTempFile("settings_theme", ".json")
+            try {
+                settingsFile.writeText("""{"appearance":{"appTheme":"$themeId"}}""")
+
+                assertEquals(themeId, SettingsStore(settingsFile).settings.value.appearance.appTheme)
+            } finally {
+                settingsFile.delete()
+            }
         }
     }
 }

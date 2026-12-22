@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "themes": [
+    {
+      "id": "DEFAULT",
+      "name": "Default",
+      "previewColor": "#884B6A",
+      "materialFile": "default.material.json",
+      "graphFile": "default.graph.json"
+    },
+    {
+      "id": "BLUE",
+      "name": "Blue",
+      "previewColor": "#4C5C92",
+      "materialFile": "blue.material.json",
+      "graphFile": "blue.graph.json"
+    },
+    {
+      "id": "GREEN",
+      "name": "Green",
+      "previewColor": "#416835",
+      "materialFile": "green.material.json",
+      "graphFile": "green.graph.json"
+    },
+    {
+      "id": "TEAL",
+      "name": "Teal",
+      "previewColor": "#006A61",
+      "materialFile": "teal.material.json",
+      "graphFile": "teal.graph.json"
+    },
+    {
+      "id": "MUSTARD",
+      "name": "Mustard",
+      "previewColor": "#7A590C",
+      "materialFile": "mustard.material.json",
+      "graphFile": "mustard.graph.json"
+    },
+    {
+      "id": "ORANGE",
+      "name": "Orange",
+      "previewColor": "#8D4D2D",
+      "materialFile": "orange.material.json",
+      "graphFile": "orange.graph.json"
+    },
+    {
+      "id": "YELLOW",
+      "name": "Yellow",
+      "previewColor": "#6D5E0F",
+      "materialFile": "yellow.material.json",
+      "graphFile": "yellow.graph.json"
+    }
+  ]
+}

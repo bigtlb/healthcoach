@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.lbthomas.healthcoach.core.di.previewAppModule
 import com.lbthomas.healthcoach.core.enums.SelectedPage
 import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
+import com.lbthomas.healthcoach.core.theme.ThemeDefinition
+import com.lbthomas.healthcoach.core.theme.loadAvailableThemeDefinitions
+import com.lbthomas.healthcoach.core.theme.resolveTheme
 import com.lbthomas.healthcoach.core.ui.Tooltip
 import com.lbthomas.healthcoach.features.profile.ProfileViewModel
 import com.lbthomas.healthcoach.features.profile.ProfileDialog
@@ -42,6 +45,18 @@ fun App() {
     val profileViewModel = koinInject<ProfileViewModel>()
     val shareViewModel = koinInject<ShareViewModel>()
     val settings by settingsViewModel.settings.collectAsState()
+    val themeCatalog by produceState<List<ThemeDefinition>?>(null) {
+        value = loadAvailableThemeDefinitions()
+    }
+    val selectedTheme = themeCatalog?.resolveTheme(settings.appearance.appTheme)
+    if (selectedTheme == null) {
+        MaterialTheme {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        }
+        return
+    }
     val selectedPage = settings.ui.selectedPage
     var showSettings by remember { mutableStateOf(false) }
     var showProfile by remember { mutableStateOf(false) }
@@ -62,7 +77,8 @@ fun App() {
     }
 
     HealthCoachTheme(
-        theme = settings.appearance.appTheme,
+        theme = selectedTheme,
+        availableThemes = themeCatalog.orEmpty(),
         themeMode = settings.appearance.themeMode,
         bodyTextSize = settings.appearance.bodyTextSize,
         labelTextSize = settings.appearance.labelTextSize,
