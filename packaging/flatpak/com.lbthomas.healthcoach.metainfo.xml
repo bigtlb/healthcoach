@@ -45,6 +45,16 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.9.26" date="2026-12-22">
+            <description>
+                <ul>
+                    <li>feat(macos): add macOS packaging, release DMG and desktop fixes (#23)</li>
+                    <li>ci(macos): add manual build workflow foundation (#23)</li>
+                    <li>refactor(share): Reorg share UI components.</li>
+                    <li>chore(deps)(deps): bump gradle-wrapper from 9.9.1 to 9.9.2 (#62)</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.9.25" date="2026-11-28">
             <description>
                 <ul>
@@ -58,15 +68,6 @@
                 <ul>
                     <li>fix(desktop): avoid window revalidation on state changes</li>
                     <li>build(android): include native debug symbols in release builds</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.9.23" date="2026-11-27">
-            <description>
-                <ul>
-                    <li>docs: add weight progress sharing screenshots</li>
-                    <li>fix(share): improve shared image rendering and previews</li>
-                    <li>fix(desktop): suspend UI content while window is minimized</li>
                 </ul>
             </description>
         </release>
