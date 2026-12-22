@@ -1,4 +1,7 @@
 [versions]
+# JDK used to compile every module and bundled into the desktop packages (Kotlin jvmToolchain).
+# Gradle uses an installed JDK of this version, or downloads one (foojay resolver in settings.gradle.kts).
+jdk = "21"
 agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "24"

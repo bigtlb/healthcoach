@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="44" height="44">
+    <!-- Generic laptop: screen with a camera dot, and a base with a trackpad notch -->
+    <rect x="4" y="4" width="16" height="11" rx="1.5" fill="none" stroke="#884B6A" stroke-width="1.8" />
+    <circle cx="12" cy="5.6" r="0.55" fill="#884B6A" />
+    <path d="M1.5 17.25h21v0.75a2 2 0 0 1-2 2h-17a2 2 0 0 1-2-2z" fill="#884B6A" />
+    <rect x="10" y="17.25" width="4" height="0.9" rx="0.45" fill="#FFFFFF" />
+</svg>

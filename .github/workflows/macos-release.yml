@@ -1,0 +1,118 @@
+name: macOS Release DMG
+
+# Builds the macOS DMG for a release and attaches it to that release's GitHub page.
+#
+# Kept separate from release.yml on purpose: GitHub's hosted macOS runners are sometimes
+# unavailable for a long time, and that must never hold up or fail the main release. This
+# workflow starts on the same tag push and builds in parallel, then waits for release.yml to
+# publish the release before uploading. If it fails or never gets a runner, re-run it later
+# from the Actions tab with the release tag.
+#
+# Note: release.yml publishes with GITHUB_TOKEN, and GitHub does not start other workflows
+# from events created with that token, so a `release: published` trigger would never fire
+# here. That is why this waits for the release instead.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag to build and attach the DMG to (e.g. v0.9.26)'
+        required: true
+
+concurrency:
+  group: macos-release-${{ github.event.inputs.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag_name || github.ref_name }}
+
+jobs:
+  build-and-attach-dmg:
+    name: Build macOS DMG and attach to release
+    runs-on: macos-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          # Full history: the app version is resolved from the tag with git describe
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build release DMG
+        env:
+          GOOGLE_CLIENT_ID_DESKTOP: ${{ vars.GOOGLE_CLIENT_ID_DESKTOP }}
+          GOOGLE_CLIENT_SECRET_DESKTOP: ${{ vars.GOOGLE_CLIENT_SECRET_DESKTOP }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          ./gradlew :desktopApp:packageReleaseDmg -Papp.version="$VERSION" --no-daemon
+
+      - name: Stage DMG with release asset name
+        id: stage
+        run: |
+          shopt -s nullglob
+          dmgs=(desktopApp/build/compose/binaries/main-release/dmg/*.dmg)
+          if [ "${#dmgs[@]}" -ne 1 ]; then
+            echo "Expected exactly one DMG, found ${#dmgs[@]}" >&2
+            exit 1
+          fi
+          # The file Gradle writes carries the macOS bundle version (1.x.y while the app is 0.x).
+          # Name the release asset after the release version, like the other platforms' assets.
+          # Hosted macos-latest runners are Apple Silicon, so this build runs on arm64 Macs only.
+          VERSION="${RELEASE_TAG#v}"
+          ASSET="HealthCoach-${VERSION}-macos-arm64.dmg"
+          mkdir -p staging
+          cp "${dmgs[0]}" "staging/$ASSET"
+          shasum -a 256 "staging/$ASSET" | tee "staging/$ASSET.sha256"
+          echo "asset=$ASSET" >> "$GITHUB_OUTPUT"
+
+      - name: Keep DMG as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg
+          path: staging/*
+          retention-days: 5
+
+      - name: Wait for release.yml to publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # release.yml builds Windows, Linux and Android first, so its release can appear well
+          # after this build finishes. Check every 30 seconds for up to 90 minutes.
+          for attempt in $(seq 1 180); do
+            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+              echo "Release $RELEASE_TAG is published."
+              exit 0
+            fi
+            echo "Release $RELEASE_TAG not published yet (check $attempt of 180); waiting 30s..."
+            sleep 30
+          done
+          echo "Release $RELEASE_TAG did not appear within 90 minutes. The DMG is kept as the" >&2
+          echo "'macos-dmg' workflow artifact; re-run this workflow once the release exists." >&2
+          exit 1
+
+      - name: Attach DMG to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # --clobber replaces an earlier upload, so re-running this workflow is safe
+          gh release upload "$RELEASE_TAG" \
+            "staging/${{ steps.stage.outputs.asset }}" \
+            "staging/${{ steps.stage.outputs.asset }}.sha256" \
+            --repo "$GITHUB_REPOSITORY" --clobber

@@ -2,25 +2,55 @@ package com.lbthomas.healthcoach.features.settings.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lbthomas.healthcoach.core.sync.FileUtils
 import com.lbthomas.healthcoach.core.sync.SyncProviderType
+import com.lbthomas.healthcoach.core.ui.VerticalScrollbarBox
+import com.lbthomas.healthcoach.core.ui.openInDefaultEditor
 import com.lbthomas.healthcoach.core.utils.formatEpochMillis
 import com.lbthomas.healthcoach.features.settings.data.SettingsData
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
+// The log viewer shows the end of the log file and re-reads it on this interval.
+private const val LOG_TAIL_BYTES = 64L * 1024
+private const val LOG_REFRESH_INTERVAL_MS = 2_000L
+
+/**
+ * @param databaseFilePath absolute path of the local database file, or null if unknown.
+ * @param logFilePath absolute path of the application log file, or null when the platform
+ *   writes none (Android logs to Logcat).
+ */
 @Composable
 internal fun SyncDiagnosticsSubTab(
-    settings: SettingsData
+    settings: SettingsData,
+    databaseFilePath: String? = null,
+    logFilePath: String? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -83,6 +113,21 @@ internal fun SyncDiagnosticsSubTab(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium
                     )
+                    if (databaseFilePath != null) {
+                        // Selectable so the path can be copied
+                        SelectionContainer {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Database Folder: ${databaseFilePath.substringBeforeLast('/', missingDelimiterValue = ".")}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    text = "Database File: ${databaseFilePath.substringAfterLast('/')}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -151,12 +196,108 @@ internal fun SyncDiagnosticsSubTab(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "• Desktop (JVM): Logs to console and rolling file `healthcoach.log` in app data directory.",
+                        text = "• Desktop (JVM): Logs to the console and to `healthcoach.log` in the app data directory. At startup, a log over 5 MB is renamed to `healthcoach.log.1` (replacing the previous one) and a new log is started.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
                         text = "• Android: Logs to Android system LogCat (tag: HealthCoach / Kermit).",
                         style = MaterialTheme.typography.bodySmall
+                    )
+                    if (logFilePath != null) {
+                        SelectionContainer {
+                            Text(
+                                text = "Log File: $logFilePath",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+            if (logFilePath != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LogFileViewer(logFilePath)
+            }
+        }
+    }
+}
+
+/**
+ * Shows the end of the log file in a scrolling, selectable panel that refreshes every
+ * [LOG_REFRESH_INTERVAL_MS]. It follows new lines while scrolled to the bottom; scrolling up
+ * pauses that until the user scrolls back down.
+ */
+@Composable
+private fun LogFileViewer(logFilePath: String) {
+    var logText by remember(logFilePath) { mutableStateOf<String?>(null) }
+    var openError by remember(logFilePath) { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(logFilePath) {
+        while (true) {
+            logText = withContext(Dispatchers.Default) { FileUtils.readUtf8Tail(logFilePath, LOG_TAIL_BYTES) }
+            delay(LOG_REFRESH_INTERVAL_MS)
+        }
+    }
+
+    // When the content grows, stay at the bottom if the view was already at the bottom.
+    LaunchedEffect(scrollState) {
+        var previousMax = 0
+        snapshotFlow { scrollState.maxValue }.collect { newMax ->
+            val wasAtBottom = scrollState.value >= previousMax - 8
+            previousMax = newMax
+            if (wasAtBottom) scrollState.scrollTo(newMax)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Recent Log Output",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(
+                onClick = {
+                    openError = openInDefaultEditor(logFilePath).exceptionOrNull()?.let {
+                        "Could not open the log file: ${it.message ?: it::class.simpleName}"
+                    }
+                },
+                enabled = logText != null
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Open in Editor", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        openError?.let {
+            Text(text = it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth().height(320.dp)
+        ) {
+            VerticalScrollbarBox(state = scrollState, modifier = Modifier.fillMaxSize()) {
+                SelectionContainer {
+                    Text(
+                        text = when (val text = logText) {
+                            null -> "The log file has not been created yet."
+                            "" -> "The log file is empty."
+                            else -> text
+                        },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp)
                     )
                 }
             }

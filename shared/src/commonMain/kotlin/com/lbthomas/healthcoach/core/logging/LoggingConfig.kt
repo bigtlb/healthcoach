@@ -39,6 +39,12 @@ object LoggingConfig {
      */
     var p2pDiscoveryLogging: Boolean = true
 
+    /**
+     * Absolute path of the application log file, or null when the platform does not write
+     * one (Android logs to Logcat). Set during platform start-up.
+     */
+    var logFilePath: String? = null
+
     // Tagged logger instances for structured subsystem diagnostics
     val serverLogger: Logger = Logger.withTag("P2P-Server")
     val clientLogger: Logger = Logger.withTag("P2P-Client")

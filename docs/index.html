@@ -132,13 +132,29 @@
             margin: 0 auto 2.5rem;
         }
 
+        /* Four platform cards: one row of four on desktop-width screens, 2 x 2 on tablets,
+           one column on phones (never a lone card on its own row). */
         .download-matrix {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: 1fr;
             gap: 1.5rem;
             max-width: 960px;
             margin: 0 auto 4rem;
             padding: 0 1.5rem;
+        }
+
+        @media (min-width: 640px) {
+            .download-matrix {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .download-matrix {
+                grid-template-columns: repeat(4, 1fr);
+                max-width: 1240px;
+                gap: 1rem;
+            }
         }
 
         .download-card {
@@ -520,6 +536,38 @@
             <div class="download-card">
                 <div>
                     <div class="download-icon">
+                        <img src="images/macos.svg" alt="macOS" width="44" height="44">
+                    </div>
+                    <h3>macOS</h3>
+                    <p>Drag-and-drop DMG for Apple Silicon Macs (M1 and later) with embedded custom JRE & native SQLite drivers. No Java install required.</p>
+                </div>
+                <div>
+                    <a href="https://github.com/bigtlb/healthcoach/releases/latest" class="btn-download">Download .DMG</a>
+                    <div class="unsigned-box">
+                        <div class="unsigned-header">
+                            <span class="unsigned-badge">⚠️ Unsigned Release Notice</span>
+                        </div>
+                        <p class="unsigned-text">
+                            The macOS build is currently unsigned and not notarized. On first launch macOS may display <em>"Apple could not verify HealthCoach is free of malware"</em> and refuse to open it.
+                        </p>
+                        <details class="unsigned-details">
+                            <summary>How to open it anyway</summary>
+                            <ol class="unsigned-steps">
+                                <li>Open the DMG and drag <strong>HealthCoach</strong> into <strong>Applications</strong>, then try to open it and click <em>"Done"</em> on the warning.</li>
+                                <li>Open <strong>System Settings</strong> &rarr; <strong>Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>, and click <strong>Open Anyway</strong> next to the HealthCoach message. Confirm with your password or Touch ID.</li>
+                                <li><strong>Terminal alternative:</strong> <code>xattr -dr com.apple.quarantine /Applications/HealthCoach.app</code></li>
+                            </ol>
+                            <p class="canonical-link">
+                                Canonical Reference: <a href="https://support.apple.com/en-us/102445" target="_blank" rel="noopener">Apple Support: Safely open apps on your Mac ↗</a>
+                            </p>
+                        </details>
+                    </div>
+                </div>
+            </div>
+
+            <div class="download-card">
+                <div>
+                    <div class="download-icon">
                         <img src="images/tux.svg" alt="Linux Tux" width="44" height="44">
                     </div>
                     <h3>Linux</h3>
@@ -701,7 +749,7 @@
         </div>
         <p class="copyright">&copy; 2026 Thomas Baker. Licensed under Apache License 2.0. HealthCoach is open-source personal wellness software.</p>
         <p class="attributions" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; line-height: 1.5; max-width: 800px; margin-left: auto; margin-right: auto;">
-            The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. | Linux® is the registered trademark of Linus Torvalds. Tux penguin created by Larry Ewing. | Windows is a trademark of Microsoft Corporation.
+            The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License. | Linux® is the registered trademark of Linus Torvalds. Tux penguin created by Larry Ewing. | Windows is a trademark of Microsoft Corporation. macOS is a trademark of Apple Inc.
         </p>
     </footer>
 </body>

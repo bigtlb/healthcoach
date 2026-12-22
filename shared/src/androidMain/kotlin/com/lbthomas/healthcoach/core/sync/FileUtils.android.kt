@@ -371,6 +371,25 @@ actual object FileUtils {
         }
     }
 
+    actual fun readUtf8Tail(filePath: String, maxBytes: Long): String? {
+        val file = File(filePath)
+        if (!file.exists() || !file.isFile) return null
+        return try {
+            java.io.RandomAccessFile(file, "r").use { raf ->
+                val length = raf.length()
+                val start = (length - maxBytes).coerceAtLeast(0)
+                val bytes = ByteArray((length - start).toInt())
+                raf.seek(start)
+                raf.readFully(bytes)
+                val text = String(bytes, Charsets.UTF_8)
+                // When starting mid-file, drop the partial first line
+                if (start > 0) text.substringAfter('\n', "") else text
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     actual fun writeUtf8String(filePath: String, content: String): Boolean {
         val output = openOutputStream(filePath, mimeType = "text/plain") ?: return false
         return try {

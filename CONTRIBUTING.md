@@ -28,8 +28,8 @@ To maximize user well-being and data security, every contribution must uphold th
 ## Getting Started
 
 ### Prerequisites
-- **JDK 17** or higher (Eclipse Temurin recommended)
-- **Android SDK** (API Level 34+; required for Android target builds)
+- **JDK 21**: The build compiles with, and bundles into desktop packages, the JDK version set as `jdk` in `gradle/libs.versions.toml` (currently 21), using Kotlin's `jvmToolchain`. Gradle itself can run on any JDK 17 or newer; it finds an installed JDK 21, or downloads one if none is installed.
+- **Android SDK** (compile SDK 37), required for **every** build, including desktop-only tasks, because the `shared` module applies the Android Gradle plugin. Install it with the Android SDK Manager (Android Studio, or IntelliJ IDEA with the Android plugin), then set `ANDROID_HOME` or `sdk.dir` in `local.properties`. See the [README](README.md#prerequisites) for details.
 - Optional for Linux packaging: `flatpak` and `flatpak-builder`
 
 ### Building and Running Locally

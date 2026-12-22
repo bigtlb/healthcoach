@@ -11,10 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.di.previewAppModule
+import com.lbthomas.healthcoach.core.logging.LoggingConfig
 import com.lbthomas.healthcoach.features.settings.SettingsViewModel
 import com.lbthomas.healthcoach.features.settings.data.SettingsData
 import org.koin.compose.KoinApplication
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.dsl.koinConfiguration
 
@@ -121,10 +124,18 @@ internal fun SyncTabContent(
                 }
             }
 
+            val koin = getKoin()
             when (selectedSubTab) {
                 SyncSubTab.STORAGE_AUTH -> SyncStorageAuthSubTab(settings, settingsViewModel)
                 SyncSubTab.SCHEDULE -> SyncScheduleSubTab(settings, settingsViewModel)
-                SyncSubTab.DIAGNOSTICS -> SyncDiagnosticsSubTab(settings)
+                SyncSubTab.DIAGNOSTICS -> SyncDiagnosticsSubTab(
+                    settings = settings,
+                    // getOrNull so previews whose Koin module has no DriverFactory still render
+                    databaseFilePath = remember(koin) {
+                        runCatching { koin.getOrNull<DriverFactory>()?.getDatabaseFilePath() }.getOrNull()
+                    },
+                    logFilePath = LoggingConfig.logFilePath
+                )
             }
         }
     }

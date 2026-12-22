@@ -28,6 +28,8 @@ sqldelight {
 }
 
 kotlin {
+    jvmToolchain(libs.versions.jdk.get().toInt())
+
     compilerOptions {
         freeCompilerArgs.addAll(
             "-Xexpect-actual-classes",

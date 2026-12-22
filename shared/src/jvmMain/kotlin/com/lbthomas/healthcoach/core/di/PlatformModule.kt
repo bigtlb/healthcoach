@@ -7,6 +7,7 @@ import co.touchlab.kermit.Severity
 import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.database.createDbFolder
 import com.lbthomas.healthcoach.core.logging.LoggingConfig
+import com.lbthomas.healthcoach.core.logging.rotateLogIfTooLarge
 import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryAdvertiser
 import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryBrowser
 import org.koin.core.KoinApplication
@@ -53,6 +54,9 @@ actual val platformModule: Module = module {
 
 actual fun KoinApplication.configurePlatformContext(context: Any?) {
     val logFile = File(createDbFolder(), "healthcoach.log")
+    // Before any writer opens the file: keeps disk use to the current log plus one backup
+    rotateLogIfTooLarge(logFile)
+    LoggingConfig.logFilePath = logFile.absolutePath
     Logger.setLogWriters(CommonWriter(), FileLogWriter(logFile))
     Logger.setMinSeverity(LoggingConfig.minSeverity)
 }

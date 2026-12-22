@@ -179,11 +179,40 @@ HealthCoach/
 
 ---
 
+## 🍎 Installing on macOS
+
+Download `HealthCoach-<version>-macos-arm64.dmg` from the [latest release](https://github.com/bigtlb/healthcoach/releases/latest). The build is for **Apple Silicon** Macs (M1 and later) and includes its own Java runtime, so no Java install is needed.
+
+1. Open the DMG and drag **HealthCoach** into **Applications**.
+2. Open HealthCoach from Applications.
+
+> **⚠️ Unsigned release:** the macOS build is not yet signed with an Apple Developer ID or notarized, so the first time you open it macOS says it *"could not verify HealthCoach is free of malware"* and won't open it. To allow it, once:
+>
+> 1. Try to open HealthCoach, then click **Done** on the warning.
+> 2. Open **System Settings** → **Privacy & Security**, and scroll down to **Security**.
+> 3. Next to *"HealthCoach was blocked to protect your Mac"*, click **Open Anyway**, then confirm with your password or Touch ID.
+>
+> After that it opens normally. You may need to repeat this after installing a new version.
+>
+> Alternatively, in Terminal: `xattr -dr com.apple.quarantine /Applications/HealthCoach.app`
+>
+> To check the download first, compare `shasum -a 256 HealthCoach-<version>-macos-arm64.dmg` with the `.sha256` file published next to it in the release.
+>
+> Canonical reference: [Apple Support — Safely open apps on your Mac](https://support.apple.com/en-us/102445)
+
+---
+
 ## 🚀 Building & Running
 
 ### Prerequisites
-* **JDK 17** or higher
-* **Android SDK** (API Level 34+; required only when building Android target)
+* **JDK 21**: The build compiles with, and bundles into desktop packages, the JDK version set as `jdk` in `gradle/libs.versions.toml` (currently 21), using Kotlin's `jvmToolchain`. Gradle itself can run on any JDK 17 or newer; it finds an installed JDK 21, or downloads one if none is installed.
+* **Android SDK** (compile SDK 37), required for **every** build, including desktop-only tasks such as `:desktopApp:run`. The `shared` module applies the Android Gradle plugin, so Gradle cannot configure the project without an SDK.
+  * Install it with the Android SDK Manager in Android Studio or IntelliJ IDEA (with the Android plugin), or with the command-line tools.
+  * Point Gradle at it with an `ANDROID_HOME` environment variable, or with `sdk.dir` in `local.properties` at the project root (this file is git-ignored):
+    ```properties
+    sdk.dir=/Users/<you>/Library/Android/sdk
+    ```
+  * Once the SDK licenses are accepted, Gradle downloads any missing platform and build-tools packages on the first build.
 
 ### Desktop Application
 * **Launch desktop application**:

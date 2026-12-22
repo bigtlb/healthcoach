@@ -9,19 +9,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import com.lbthomas.healthcoach.core.di.appModule
 import com.lbthomas.healthcoach.core.di.configurePlatformContext
 import com.lbthomas.healthcoach.features.settings.SettingsViewModel
-import com.lbthomas.healthcoach.features.settings.data.SettingsData
-import com.lbthomas.healthcoach.features.sync.SyncNotificationManager
+import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import healthcoach.shared.generated.resources.Res
 import healthcoach.shared.generated.resources.scales_icon
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.painterResource
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -34,23 +29,24 @@ import java.awt.event.ComponentEvent
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import kotlin.math.max
-import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
-    application {
-        if (GlobalContext.getOrNull() == null) {
-            startKoin {
-                configurePlatformContext(null)
-                modules(appModule)
-            }
+    if (GlobalContext.getOrNull() == null) {
+        startKoin {
+            configurePlatformContext(null)
+            modules(appModule)
         }
+    }
+    // Before application {}: it starts the window system, which reads this setting only once
+    applyMacTitleBarAppearance(GlobalContext.get().get<SettingsStore>().settings.value.appearance.themeMode)
 
+    application {
         val settingsViewModel = GlobalContext.get().get<SettingsViewModel>()
         settingsViewModel.initializeServerIfEnabled()
 
         val settings = settingsViewModel.settings.value
 
-        val windowState = GetWindowState(settings)
+        val windowState = rememberSavedWindowState(settings)
         val icon = painterResource(Res.drawable.scales_icon)
 
         if (isTraySupported) {
@@ -61,53 +57,28 @@ fun main() {
         }
 
         val appScope = rememberCoroutineScope()
-        var isShuttingDown by remember { mutableStateOf(false) }
-        var shutdownMessage by remember { mutableStateOf("") }
+        val shutdown = remember {
+            AppShutdown(
+                settingsViewModel = settingsViewModel,
+                scope = appScope,
+                // Catch a move or resize made just before quitting, before the delayed save runs
+                onShutdownStarted = { saveWindowState(windowState, settingsViewModel) },
+                exitApplication = ::exitApplication,
+            )
+        }
+        DisposableEffect(shutdown) {
+            val restoreDefaultQuit = shutdown.installMacQuitHandler()
+            onDispose { restoreDefaultQuit() }
+        }
 
         Window(
-            onCloseRequest = {
-                if (isShuttingDown) return@Window
-                saveWindowState(windowState, settingsViewModel)
-                val currentSettings = settingsViewModel.settings.value
-                val needsSync = currentSettings.sync.syncEnabled && currentSettings.sync.autoSyncOnClose
-                val needsServerStop = currentSettings.sync.syncEnabled && currentSettings.peerSync.isServerMode && currentSettings.peerSync.localServerEnabled
-
-                if (needsSync || needsServerStop) {
-                    isShuttingDown = true
-                    appScope.launch {
-                        if (needsSync) {
-                            shutdownMessage = "Syncing database before exit..."
-                            SyncNotificationManager.postNotification(shutdownMessage)
-                            runCatching {
-                                val syncEngine = GlobalContext.get().getOrNull<com.lbthomas.healthcoach.core.sync.SyncEngine>()
-                                withTimeoutOrNull(5000L.milliseconds) {
-                                    syncEngine?.sync(currentSettings.toSyncConfig())
-                                }
-                            }
-                        }
-                        if (needsServerStop) {
-                            shutdownMessage = "Shutting down Peer-to-Peer server..."
-                            SyncNotificationManager.postNotification(shutdownMessage)
-                            runCatching {
-                                val peerServerManager = GlobalContext.get().getOrNull<com.lbthomas.healthcoach.core.sync.p2p.PeerServerManager>()
-                                withTimeoutOrNull(1000L.milliseconds) {
-                                    peerServerManager?.stop()
-                                }
-                            }
-                        }
-                        delay(500L.milliseconds)
-                        settingsViewModel.shutdownServerAndDiscovery()
-                        exitApplication()
-                    }
-                } else {
-                    settingsViewModel.shutdownServerAndDiscovery()
-                    exitApplication()
-                }
-            },
+            onCloseRequest = { shutdown.requestShutdown() },
             title = "HealthCoach",
             icon = icon,
             state = windowState
         ) {
+            SaveWindowStateOnChange(windowState, settingsViewModel)
+
             LaunchedEffect(window) {
                 window.addWindowStateListener {
                     window.repaint()
@@ -126,7 +97,7 @@ fun main() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         App()
 
-                        if (isShuttingDown) {
+                        if (shutdown.isShuttingDown) {
                             Surface(
                                 modifier = Modifier.fillMaxSize(),
                                 color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f)
@@ -150,7 +121,7 @@ fun main() {
                                                 strokeWidth = 2.5.dp
                                             )
                                             Text(
-                                                text = shutdownMessage.ifBlank { "Shutting down..." },
+                                                text = shutdown.message.ifBlank { "Shutting down..." },
                                                 style = MaterialTheme.typography.bodyLarge,
                                                 fontWeight = FontWeight.Medium
                                             )
@@ -256,37 +227,3 @@ private fun ProvideDynamicDensity(window: java.awt.Window, content: @Composable 
         content()
     }
 }
-
-private fun saveWindowState(
-    windowState: WindowState,
-    settingsViewModel: SettingsViewModel
-) {
-    val position = windowState.position
-    val size = windowState.size
-    val isMaximized = windowState.placement == WindowPlacement.Maximized
-
-    settingsViewModel.setWindowState(
-        x = position.x.value.toInt(),
-        y = position.y.value.toInt(),
-        width = size.width.value.toInt(),
-        height = size.height.value.toInt(),
-        maximized = isMaximized
-    )
-}
-
-@Composable
-private fun GetWindowState(settings: SettingsData): WindowState = rememberWindowState(
-    position = WindowPosition(
-        x = settings.ui.windowX.dp,
-        y = settings.ui.windowY.dp
-    ),
-    size = DpSize(
-        width = settings.ui.windowWidth.dp,
-        height = settings.ui.windowHeight.dp
-    ),
-    placement = if (settings.ui.windowMaximized) {
-        WindowPlacement.Maximized
-    } else {
-        WindowPlacement.Floating
-    }
-)

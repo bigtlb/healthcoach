@@ -21,5 +21,11 @@ expect object FileUtils {
     fun decompressGzip(sourcePath: String, destinationPath: String): Boolean
     fun decompressGzipIfNeeded(sourcePath: String, destinationPath: String): Boolean
     fun readUtf8String(filePath: String): String?
+
+    /**
+     * Reads up to the last [maxBytes] of a text file, starting at a line boundary.
+     * Returns null if the file does not exist or cannot be read.
+     */
+    fun readUtf8Tail(filePath: String, maxBytes: Long): String?
     fun writeUtf8String(filePath: String, content: String): Boolean
 }

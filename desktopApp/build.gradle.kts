@@ -21,14 +21,37 @@ dependencies {
     implementation(libs.koin.core)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlin.reflect)
+
+    testImplementation(libs.kotlin.test)
 }
 
 val appVersionName = (rootProject.extra["appVersionName"] as? String) ?: "0.0.1"
 val appPackageVersion = appVersionName.substringBefore('-')
 
+// macOS requires the first number of a bundle version to be at least 1, and jpackage refuses
+// anything else ("The first number in an app-version cannot be zero"). While the app is still
+// 0.x, Mac packages use 1.<minor>.<patch> (0.9.25 becomes 1.9.25). This only changes the version
+// macOS shows for the bundle (Finder's Get Info); the app's own version and every other platform
+// keep appPackageVersion. Remove this once the app reaches 1.0.
+val macPackageVersion = appPackageVersion.split('.').let { parts ->
+    if (parts.firstOrNull() == "0") (listOf("1") + parts.drop(1)).joinToString(".") else appPackageVersion
+}
+
+val jdkVersion = libs.versions.jdk.get().toInt()
+
+kotlin {
+    jvmToolchain(jdkVersion)
+}
+
 compose.desktop {
     application {
         mainClass = "com.lbthomas.healthcoach.MainKt"
+
+        // Package and bundle the toolchain JDK. Without this, Compose uses the JDK that runs
+        // Gradle (JAVA_HOME or the IDE's Gradle JVM), which can be a different version.
+        javaHome = javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(jdkVersion))
+        }.get().metadata.installationPath.asFile.absolutePath
 
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
@@ -71,7 +94,10 @@ compose.desktop {
 
             macOS {
                 packageName = "HealthCoach"
-                iconFile.set(project.file("src/main/resources/scales.png"))
+                packageVersion = macPackageVersion
+                // macOS needs an .icns file; given a PNG, jpackage silently uses the default Java icon.
+                // scales.icns is generated from scales.svg (art at 824 px on a 1024 px canvas, per Apple's icon grid).
+                iconFile.set(project.file("src/main/resources/scales.icns"))
             }
         }
     }
