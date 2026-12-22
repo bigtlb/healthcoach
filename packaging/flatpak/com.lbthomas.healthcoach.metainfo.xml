@@ -45,6 +45,14 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.10.0" date="2026-12-22">
+            <description>
+                <ul>
+                    <li>feat(theme): add extensible data-driven theme catalog</li>
+                    <li>fix(settings): remove unused blood pressure display options</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.9.26" date="2026-12-22">
             <description>
                 <ul>
@@ -60,14 +68,6 @@
                 <ul>
                     <li>build(generator): make sample database generator runnable</li>
                     <li>fix(packaging): include AppStream metadata in RPM builds</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.9.24" date="2026-11-28">
-            <description>
-                <ul>
-                    <li>fix(desktop): avoid window revalidation on state changes</li>
-                    <li>build(android): include native debug symbols in release builds</li>
                 </ul>
             </description>
         </release>
