@@ -231,24 +231,6 @@ class SettingsViewModel {
         }
     }
 
-    fun setBloodPressureDisplaySettings(
-        showDailyAverages: Boolean,
-        showMonthlyAverages: Boolean,
-        showDailyChanges: Boolean,
-        showMonthlyChanges: Boolean
-    ) {
-        updateSettings {
-            it.copy(
-                bloodPressure = it.bloodPressure.copy(
-                    showDailyAverages = showDailyAverages,
-                    showMonthlyAverages = showMonthlyAverages,
-                    showDailyChanges = showDailyChanges,
-                    showMonthlyChanges = showMonthlyChanges
-                )
-            )
-        }
-    }
-
     fun isPeerServerEligible(settingsData: SettingsData = settings.value): Boolean {
         return settingsData.sync.syncEnabled &&
             settingsData.sync.syncProvider == SyncProviderType.PEER_TO_PEER &&

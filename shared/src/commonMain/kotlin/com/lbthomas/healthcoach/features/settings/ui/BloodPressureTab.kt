@@ -48,34 +48,6 @@ private fun BloodPressureOptions(
                 settingsViewModel.setShowPulseInGraph(checked)
             }
         )
-        SettingCheckboxRow(
-            text = "Show Daily Averages",
-            checked = settings.bloodPressure.showDailyAverages,
-            onCheckedChange = { checked ->
-                settingsViewModel.updateSettings { it.copy(bloodPressure = it.bloodPressure.copy(showDailyAverages = checked)) }
-            }
-        )
-        SettingCheckboxRow(
-            text = "Show Monthly Averages",
-            checked = settings.bloodPressure.showMonthlyAverages,
-            onCheckedChange = { checked ->
-                settingsViewModel.updateSettings { it.copy(bloodPressure = it.bloodPressure.copy(showMonthlyAverages = checked)) }
-            }
-        )
-        SettingCheckboxRow(
-            text = "Show Daily Changes",
-            checked = settings.bloodPressure.showDailyChanges,
-            onCheckedChange = { checked ->
-                settingsViewModel.updateSettings { it.copy(bloodPressure = it.bloodPressure.copy(showDailyChanges = checked)) }
-            }
-        )
-        SettingCheckboxRow(
-            text = "Show Monthly Changes",
-            checked = settings.bloodPressure.showMonthlyChanges,
-            onCheckedChange = { checked ->
-                settingsViewModel.updateSettings { it.copy(bloodPressure = it.bloodPressure.copy(showMonthlyChanges = checked)) }
-            }
-        )
     }
 }
 

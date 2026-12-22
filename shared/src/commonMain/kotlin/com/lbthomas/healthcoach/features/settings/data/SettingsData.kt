@@ -28,11 +28,7 @@ data class AppearanceSettings(
 
 @Serializable
 data class BloodPressureSettings(
-    val showDailyAverages: Boolean = true,
-    val showDailyChanges: Boolean = true,
     val showInGraph: Boolean = true,
-    val showMonthlyAverages: Boolean = true,
-    val showMonthlyChanges: Boolean = true,
     val showPulseInGraph: Boolean = false
 )
 

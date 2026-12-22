@@ -44,11 +44,7 @@ class SettingsDataTest {
         assertEquals(FontSizePreference.MEDIUM, settings.appearance.labelTextSize)
 
         // Blood Pressure
-        assertEquals(true, settings.bloodPressure.showDailyAverages)
-        assertEquals(true, settings.bloodPressure.showDailyChanges)
         assertEquals(true, settings.bloodPressure.showInGraph)
-        assertEquals(true, settings.bloodPressure.showMonthlyAverages)
-        assertEquals(true, settings.bloodPressure.showMonthlyChanges)
         assertEquals(false, settings.bloodPressure.showPulseInGraph)
 
         // Peer Sync
@@ -125,11 +121,7 @@ class SettingsDataTest {
                 labelTextSize = FontSizePreference.SMALL
             ),
             bloodPressure = BloodPressureSettings(
-                showDailyAverages = false,
-                showDailyChanges = false,
                 showInGraph = false,
-                showMonthlyAverages = false,
-                showMonthlyChanges = false,
                 showPulseInGraph = true
             ),
             foodJournal = FoodJournalSettings(
@@ -198,11 +190,7 @@ class SettingsDataTest {
         assertEquals(FontSizePreference.SMALL, deserialized.appearance.labelTextSize)
 
         // Blood Pressure
-        assertEquals(false, deserialized.bloodPressure.showDailyAverages)
-        assertEquals(false, deserialized.bloodPressure.showDailyChanges)
         assertEquals(false, deserialized.bloodPressure.showInGraph)
-        assertEquals(false, deserialized.bloodPressure.showMonthlyAverages)
-        assertEquals(false, deserialized.bloodPressure.showMonthlyChanges)
         assertEquals(true, deserialized.bloodPressure.showPulseInGraph)
 
         // Peer Sync
@@ -322,17 +310,6 @@ class SettingsDataTest {
 
         viewModel.setShowPulseInGraph(true)
         assertEquals(true, viewModel.settings.value.bloodPressure.showPulseInGraph)
-
-        viewModel.setBloodPressureDisplaySettings(
-            showDailyAverages = false,
-            showMonthlyAverages = false,
-            showDailyChanges = false,
-            showMonthlyChanges = false
-        )
-        assertEquals(false, viewModel.settings.value.bloodPressure.showDailyAverages)
-        assertEquals(false, viewModel.settings.value.bloodPressure.showMonthlyAverages)
-        assertEquals(false, viewModel.settings.value.bloodPressure.showDailyChanges)
-        assertEquals(false, viewModel.settings.value.bloodPressure.showMonthlyChanges)
 
         viewModel.setWindowState(x = 150, y = 120, width = 1200, height = 800, maximized = true)
         assertEquals(150, viewModel.settings.value.ui.windowX)
