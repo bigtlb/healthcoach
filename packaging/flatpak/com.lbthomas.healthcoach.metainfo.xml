@@ -45,6 +45,13 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.11.2" date="2026-12-28">
+            <description>
+                <ul>
+                    <li>fix(android): mark portrait screen support optional</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.11.1" date="2026-12-28">
             <description>
                 <ul>
@@ -56,14 +63,6 @@
             <description>
                 <ul>
                     <li>feat: expand food journaling and harden cross-platform sync - Normalize food portions and nutrients; keep meal calories as saved snapshots and project other nutrients from current catalog data. - Add catalog seed merging, barcode scanning/local-code matching, and food-journal nutrition UI.   - Future seed updates won't keep growing the repo, just replacing the seed DB and reapplying. - Support user-selected Google Drive folders and safely clean up sync staging and baseline-cache files. - Track the remaining barcode lookup and attach-code flows in #70; retire the post-release survey proposal. Closes #17 Closes #20 Closes #19 Closes #69 Closes #46</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.10.0" date="2026-12-22">
-            <description>
-                <ul>
-                    <li>feat(theme): add extensible data-driven theme catalog</li>
-                    <li>fix(settings): remove unused blood pressure display options</li>
                 </ul>
             </description>
         </release>
