@@ -1,0 +1,38 @@
+CREATE TABLE foodNutrient (
+    id TEXT PRIMARY KEY NOT NULL,
+    foodPortionId TEXT NOT NULL REFERENCES foodPortion(id) ON DELETE CASCADE,
+    nutrientTypeId TEXT NOT NULL REFERENCES nutrientType(id),
+    nutrientUnitId TEXT NOT NULL REFERENCES nutrientUnit(id),
+    value REAL NOT NULL,
+    provenanceId TEXT NOT NULL REFERENCES nutritionProvenance(id),
+    updated_at INTEGER NOT NULL,
+    UNIQUE (foodPortionId, nutrientTypeId)
+);
+
+insert:
+INSERT INTO foodNutrient (id, foodPortionId, nutrientTypeId, nutrientUnitId, value, provenanceId, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE foodNutrient
+SET foodPortionId = ?, nutrientTypeId = ?, nutrientUnitId = ?, value = ?, provenanceId = ?, updated_at = ?
+WHERE id = ?;
+
+delete:
+DELETE FROM foodNutrient
+WHERE id = ?;
+
+deleteByFoodPortionId:
+DELETE FROM foodNutrient
+WHERE foodPortionId = ?;
+
+selectAll:
+SELECT *
+FROM foodNutrient
+ORDER BY foodPortionId ASC, nutrientTypeId ASC;
+
+selectByFoodPortionId:
+SELECT *
+FROM foodNutrient
+WHERE foodPortionId = ?
+ORDER BY nutrientTypeId ASC;

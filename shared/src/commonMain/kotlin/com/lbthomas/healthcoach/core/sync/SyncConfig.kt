@@ -23,6 +23,8 @@ data class SyncConfig(
     val googleAccountEmail: String = "",
     val googleAccessToken: String = "",
     val googleRefreshToken: String = "",
+    val googleDriveFolderId: String = "",
+    val googleDriveFolderName: String = DEFAULT_GOOGLE_DRIVE_FOLDER_NAME,
     val peerServerHost: String = "",
     val peerServerPort: Int = DEFAULT_P2P_PORT,
     val peerServerToken: String = "",
@@ -35,6 +37,6 @@ data class SyncConfig(
         const val DEFAULT_REMOTE_DB_NAME = "healthcoach.db"
         const val DEFAULT_P2P_PORT = 8765
         const val LOCAL_APP_SUBFOLDER = "com.lbthomas.healthcoach"
-        const val GOOGLE_APP_SUBFOLDER = "appDataFolder"
+        const val DEFAULT_GOOGLE_DRIVE_FOLDER_NAME = "HealthCoach"
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.utils.displayDate
+import com.lbthomas.healthcoach.features.foodjournal.data.roundCaloriesUp
 import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerRangeProvider
 import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarker
 import com.patrykandpatrick.vico.compose.cartesian.marker.ColumnCartesianLayerMarkerTarget
@@ -128,17 +129,16 @@ internal fun rememberHealthChartMarker(
                         bpSystolicColor -> lines.add("Systolic: $formatted mmHg")
                         bpDiastolicColor -> lines.add("Diastolic: $formatted mmHg")
                         bpPulseColor -> lines.add("Pulse: $formatted bpm")
-                        maintenanceLineColor -> lines.add("Maintenance: $formatted kcal")
-                        targetLineColor -> lines.add("Target: $formatted kcal")
+                        calorieColor -> lines.add("Calories: ${roundCaloriesUp(y).toLong()} kcal")
+                        maintenanceLineColor -> lines.add("Maintenance: ${roundCaloriesUp(y).toLong()} kcal")
+                        targetLineColor -> lines.add("Target: ${roundCaloriesUp(y).toLong()} kcal")
                         else -> lines.add(formatted)
                     }
                 }
 
                 columns.forEach { column ->
                     val y = column.entry.y
-                    val rounded = round(y * 10) / 10.0
-                    val formatted = if (rounded % 1.0 == 0.0) rounded.toInt().toString() else rounded.toString()
-                    lines.add("Calories: $formatted kcal")
+                    lines.add("Calories: ${roundCaloriesUp(y).toLong()} kcal")
                 }
 
                 lines.joinToString("\n")

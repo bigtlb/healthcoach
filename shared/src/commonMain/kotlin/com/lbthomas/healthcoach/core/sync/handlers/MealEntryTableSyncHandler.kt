@@ -20,15 +20,18 @@ object MealEntryTableSyncHandler : GenericTableSyncHandler<MealEntry>("mealEntry
             entity.date,
             entity.mealTime,
             entity.foodId,
+            entity.foodPortionId,
             entity.foodName,
             entity.foodDescription,
             entity.brand,
-            entity.unitName,
-            entity.unitQuantity,
-            entity.caloriesPerUnit,
+            entity.portionLabelSnapshot,
+            entity.portionQuantitySnapshot,
+            entity.portionMeasureUnitIdSnapshot,
+            entity.portionMeasureUnitNameSnapshot,
+            entity.portionMeasureUnitAbbreviationSnapshot,
             entity.portionMultiplier,
-            entity.totalCalories,
-            entity.updated_at
+            entity.updated_at,
+            entity.totalCaloriesSnapshot
         )
     }
 
@@ -37,15 +40,18 @@ object MealEntryTableSyncHandler : GenericTableSyncHandler<MealEntry>("mealEntry
             entity.date,
             entity.mealTime,
             entity.foodId,
+            entity.foodPortionId,
             entity.foodName,
             entity.foodDescription,
             entity.brand,
-            entity.unitName,
-            entity.unitQuantity,
-            entity.caloriesPerUnit,
+            entity.portionLabelSnapshot,
+            entity.portionQuantitySnapshot,
+            entity.portionMeasureUnitIdSnapshot,
+            entity.portionMeasureUnitNameSnapshot,
+            entity.portionMeasureUnitAbbreviationSnapshot,
             entity.portionMultiplier,
-            entity.totalCalories,
             entity.updated_at,
+            entity.totalCaloriesSnapshot,
             entity.id
         )
     }

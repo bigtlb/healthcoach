@@ -18,8 +18,8 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The single shutdown sequence for the desktop app. Every way of quitting goes through
- * [requestShutdown]: the window's close button, and macOS Quit (Cmd-Q, the app menu, the Dock)
- * via [installMacQuitHandler].
+ * [requestShutdown]: the window's close button, Ctrl-Q on non-macOS desktops, and macOS Quit
+ * (Cmd-Q, the app menu, the Dock) via [installMacQuitHandler].
  *
  * The sequence: run [onShutdownStarted] (saves the window state), sync the database if
  * "sync on close" is on, stop the peer-to-peer server, then call the finish action.

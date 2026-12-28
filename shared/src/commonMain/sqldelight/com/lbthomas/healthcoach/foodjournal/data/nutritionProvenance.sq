@@ -1,0 +1,24 @@
+CREATE TABLE nutritionProvenance (
+    id TEXT PRIMARY KEY NOT NULL,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+
+insert:
+INSERT INTO nutritionProvenance (id, code, name)
+VALUES (?, ?, ?);
+
+selectAll:
+SELECT *
+FROM nutritionProvenance
+ORDER BY code ASC;
+
+selectById:
+SELECT *
+FROM nutritionProvenance
+WHERE id = ?;
+
+selectByCode:
+SELECT *
+FROM nutritionProvenance
+WHERE code = ?;

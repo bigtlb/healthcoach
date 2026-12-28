@@ -15,28 +15,24 @@ object FoodItemTableSyncHandler : GenericTableSyncHandler<FoodItem>("foodItem") 
     override fun getUpdatedAt(entity: FoodItem): Long = entity.updated_at
 
     override fun insert(database: Database, entity: FoodItem) {
-        database.foodItemQueries.insert(
+        database.foodItemQueries.insertWithSource(
             entity.id,
             entity.name,
             entity.brand,
-            entity.upc,
             entity.description,
-            entity.unitName,
-            entity.unitQuantity,
-            entity.caloriesPerUnit,
+            entity.sourceFdcId,
+            entity.defaultPortionId,
             entity.updated_at
         )
     }
 
     override fun update(database: Database, entity: FoodItem) {
-        database.foodItemQueries.update(
+        database.foodItemQueries.updateWithSource(
             entity.name,
             entity.brand,
-            entity.upc,
             entity.description,
-            entity.unitName,
-            entity.unitQuantity,
-            entity.caloriesPerUnit,
+            entity.sourceFdcId,
+            entity.defaultPortionId,
             entity.updated_at,
             entity.id
         )

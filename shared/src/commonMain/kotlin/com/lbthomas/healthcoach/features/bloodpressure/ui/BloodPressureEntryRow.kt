@@ -6,9 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +19,8 @@ import androidx.compose.ui.unit.sp
 import com.lbthomas.healthcoach.core.enums.BloodPressureCategory
 import com.lbthomas.healthcoach.core.theme.extendedColors
 import com.lbthomas.healthcoach.core.theme.themeGraphTokens
+import com.lbthomas.healthcoach.core.ui.ChangeDirection
+import com.lbthomas.healthcoach.core.ui.ChangeDirectionIndicator
 import com.lbthomas.healthcoach.core.ui.Tooltip
 import com.lbthomas.healthcoach.core.utils.DOW
 import com.lbthomas.healthcoach.core.utils.formatTime
@@ -59,12 +58,11 @@ fun BloodPressureEntryRow(
                 // AHA Category Indicator with Tooltip
                 CategoryIndicator(currentAndPriorEntry.first.category)
 
-                Spacer(modifier = Modifier.weight(1f))
-
                 // Readings & Change
                 RowBpData(
                     entry = currentAndPriorEntry.first,
-                    prior = currentAndPriorEntry.second
+                    prior = currentAndPriorEntry.second,
+                    modifier = Modifier.weight(1f)
                 )
 
                 // Delete button
@@ -105,30 +103,30 @@ internal fun RowBpData(
     val diastolicDiff = prior?.let { entry.diastolic - it.diastolic } ?: 0
 
     val extColors = MaterialTheme.extendedColors
-    val (changeIcon, iconColor, changeDescription) = when {
+    val (changeDirection, iconColor, changeDescription) = when {
         systolicDiff < 0 && diastolicDiff <= 0 || systolicDiff <= 0 && diastolicDiff < 0 ->
-            Triple(Icons.Outlined.KeyboardDoubleArrowDown, extColors.weightDecrease.color, "Decreased BP")
+            Triple(ChangeDirection.DOWN, extColors.weightDecrease.color, "Decreased BP")
 
         systolicDiff > 0 || diastolicDiff > 0 ->
-            Triple(Icons.Outlined.KeyboardDoubleArrowUp, extColors.weightIncrease.color, "Increased BP")
+            Triple(ChangeDirection.UP, extColors.weightIncrease.color, "Increased BP")
 
         else ->
-            Triple(Icons.Outlined.Stop, extColors.weightNoChange.color, "No change")
+            Triple(ChangeDirection.NO_CHANGE, extColors.weightNoChange.color, "No change")
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = changeIcon,
-            contentDescription = changeDescription,
-            tint = iconColor,
-            modifier = Modifier.size(24.dp)
-        )
+        Box(
+            modifier = Modifier.width(40.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChangeDirectionIndicator(changeDirection, iconColor, changeDescription)
+        }
 
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.weight(1f))
 
         // Pulse (if present)
         if (entry.pulse != null) {

@@ -5,6 +5,7 @@ import app.cash.sqldelight.db.SqlDriver
 import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.database.createDatabaseForDriver
+import com.lbthomas.healthcoach.core.database.notifyDatabaseQueriesChanged
 import com.lbthomas.healthcoach.core.sync.SyncEngine
 import com.lbthomas.healthcoach.core.sync.p2p.PeerServerManager
 import com.lbthomas.healthcoach.features.bloodpressure.data.BloodPressureRepository
@@ -30,7 +31,7 @@ expect fun KoinApplication.configurePlatformContext(context: Any?)
 val appModule = module {
     includes(platformModule)
     single<SqlDriver> { get<DriverFactory>().createDriver() }
-    single<Database> { createDatabaseForDriver(get()) }
+    single<Database> { createDatabaseForDriver(get(), get<DriverFactory>()) }
 
     single { SettingsStore(get(named("settingsFile"))) }
     factory {
@@ -51,7 +52,7 @@ val appModule = module {
     single { BloodPressureRepository(get()) }
     factory { BloodPressureViewModel(repository = get()) }
 
-    single { FoodJournalRepository(get()) }
+    single { FoodJournalRepository(database = get(), driverFactory = get(), sqlDriver = get()) }
     factory { FoodJournalViewModel(repository = get()) }
 
     single { ProfileRepository(database = get(), weightRepository = get()) }
@@ -64,7 +65,7 @@ val appModule = module {
         val driver: SqlDriver = get()
         PeerServerManager(driverFactory = get(), settingsStore = get()).apply {
             onDatabaseReset = {
-                driver.notifyListeners("weightEntry", "bloodPressureEntry", "foodUnit", "foodItem", "mealEntry", "profileSetting")
+                driver.notifyDatabaseQueriesChanged()
             }
         }
     }

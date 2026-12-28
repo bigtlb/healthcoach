@@ -64,21 +64,28 @@ data class SyncSettings(
     val googleRefreshTokenExpiresAt: Long? = null,
     val googleTokenExpiresAt: Long? = null,
     val googleTokenStatus: String = "",
+    val googleDriveFolderId: String = "",
+    val googleDriveFolderName: String = SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME,
     val lastSyncError: String? = null,
     val lastSyncFailed: Boolean = false,
     val lastSyncHash: String? = null,
+    val lastLocalSchemaVersion: Long? = null,
+    val lastRemoteSchemaVersion: Long? = null,
     val lastSyncStatus: String = "Never",
     val lastSyncTime: Long? = null,
     val localSyncPath: String = "",
     val remoteFileName: String = SyncConfig.DEFAULT_REMOTE_DB_NAME,
     val syncEnabled: Boolean = false,
-    val syncProvider: SyncProviderType = SyncProviderType.LOCAL_FOLDER
+    val syncProvider: SyncProviderType = SyncProviderType.LOCAL_FOLDER,
+    val googleDriveVisibleFolderMigrationVersion: Int = 0,
+    val googleDriveMigrationNoticePending: Boolean = false
 )
 
 @Serializable
 data class UiSettings(
     val selectedGraphTimeFrame: GraphTimeFrame = GraphTimeFrame.ALL,
     val selectedPage: SelectedPage = SelectedPage.WeightView,
+    val dailyNutritionExpanded: Boolean = false,
     val splitterPosition: Float = 0.5f,
     val windowHeight: Int = 600,
     val windowMaximized: Boolean = false,
@@ -127,6 +134,8 @@ data class SettingsData(
             googleAccountEmail = sync.googleAccountEmail,
             googleAccessToken = sync.googleAccessToken,
             googleRefreshToken = sync.googleRefreshToken,
+            googleDriveFolderId = sync.googleDriveFolderId,
+            googleDriveFolderName = sync.googleDriveFolderName,
             peerServerHost = peerSync.serverHost,
             peerServerPort = peerSync.serverPort,
             peerServerToken = peerSync.serverToken,

@@ -22,7 +22,7 @@ WHERE id = ?;
 selectAll:
 SELECT *
 FROM foodUnit
-ORDER BY name ASC;
+ORDER BY name COLLATE NOCASE ASC, name ASC;
 
 selectById:
 SELECT *

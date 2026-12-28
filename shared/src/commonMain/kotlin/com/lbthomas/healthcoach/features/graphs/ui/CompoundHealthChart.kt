@@ -1,15 +1,14 @@
 package com.lbthomas.healthcoach.features.graphs.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -22,14 +21,29 @@ import com.lbthomas.healthcoach.core.theme.extendedColors
 import com.lbthomas.healthcoach.core.theme.themeGraphTokens
 import com.lbthomas.healthcoach.features.graphs.data.BpGraphPoint
 import com.lbthomas.healthcoach.features.graphs.data.CalorieGraphPoint
-import com.lbthomas.healthcoach.features.graphs.ui.components.*
+import com.lbthomas.healthcoach.features.graphs.ui.components.ChartLegend
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberBpCartesianLayer
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberBpLines
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberCalorieCartesianLayer
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberMetabolicCartesianLayer
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberMetabolicLines
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberWeightCartesianLayer
+import com.lbthomas.healthcoach.features.graphs.ui.components.rememberWeightLine
+import com.lbthomas.healthcoach.features.graphs.ui.model.buildCompoundChartModel
+import com.lbthomas.healthcoach.features.graphs.ui.model.calculateGlobalEpochBounds
+import com.lbthomas.healthcoach.features.graphs.ui.model.calculateHorizontalAxisSpacing
+import com.lbthomas.healthcoach.features.graphs.ui.model.calculateOptimalYStep
+import com.lbthomas.healthcoach.features.graphs.ui.model.createBottomAxisValueFormatter
+import com.lbthomas.healthcoach.features.graphs.ui.model.createEndAxisValueFormatter
+import com.lbthomas.healthcoach.features.graphs.ui.model.createStartAxisValueFormatter
 import com.lbthomas.healthcoach.features.weight.data.WeightEntryData
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.Zoom
-import com.patrykandpatrick.vico.compose.cartesian.axis.*
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModel
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianLayerModel
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
+import com.patrykandpatrick.vico.compose.cartesian.axis.Axis
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisGuidelineComponent
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberAxisLabelComponent
 import com.patrykandpatrick.vico.compose.cartesian.marker.CartesianMarkerController
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
@@ -37,7 +51,6 @@ import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.DashedShape
 import com.patrykandpatrick.vico.compose.common.Fill
 import kotlinx.datetime.LocalDate
-import kotlin.math.round
 
 @Composable
 internal fun CompoundHealthChart(

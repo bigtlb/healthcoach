@@ -1,7 +1,6 @@
 package com.lbthomas.healthcoach.features.settings
 
 import com.lbthomas.healthcoach.core.sync.adapters.PeerToPeerStorageAdapter
-import com.lbthomas.healthcoach.core.sync.auth.ProviderCredentials
 import com.lbthomas.healthcoach.core.sync.p2p.DiscoveredPeer
 import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryBrowser
 import com.lbthomas.healthcoach.features.settings.data.PeerSyncSettings
@@ -11,7 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private class FakeTestBrowser : PeerDiscoveryBrowser() {
     val peersFlow = MutableStateFlow<List<DiscoveredPeer>>(emptyList())

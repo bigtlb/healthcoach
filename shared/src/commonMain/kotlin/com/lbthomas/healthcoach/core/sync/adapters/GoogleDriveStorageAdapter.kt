@@ -39,6 +39,9 @@ private data class GoogleDriveFileListResponse(
 private data class GoogleDriveFileItem(
     val id: String = "",
     val name: String = "",
+    val mimeType: String? = null,
+    val parents: List<String>? = null,
+    val trashed: Boolean? = null,
     val size: String? = null,
     val modifiedTime: String? = null,
     val md5Checksum: String? = null,
@@ -48,8 +51,14 @@ private data class GoogleDriveFileItem(
 @Serializable
 private data class GoogleDriveCreateFileRequest(
     val name: String,
-    val parents: List<String> = listOf("appDataFolder"),
+    val parents: List<String>,
     val appProperties: Map<String, String>? = null
+)
+
+@Serializable
+private data class GoogleDriveCreateFolderRequest(
+    val name: String,
+    val mimeType: String = "application/vnd.google-apps.folder"
 )
 
 @Serializable
@@ -58,27 +67,38 @@ private data class GoogleDriveUpdateMetadataRequest(
     val appProperties: Map<String, String>? = null
 )
 
+@Serializable
+private data class GoogleDriveCopyFileRequest(
+    val name: String,
+    val parents: List<String>
+)
+
+data class GoogleDriveFolderInfo(
+    val id: String,
+    val name: String
+)
+
 /**
- * Storage adapter targeting Google Drive using the sandboxed Application Data Folder (`appDataFolder`).
- * The `appDataFolder` is a private, hidden folder space accessible only by this application via
- * the `https://www.googleapis.com/auth/drive.appdata` scope.
- * Supports OAuth 2.0 PKCE authentication flow, persistent refresh token / session management,
- * and optimistic concurrency control for database synchronization.
+ * Storage adapter targeting the user's selected visible Google Drive folder.
  */
 class GoogleDriveStorageAdapter(
     val customBasePath: String? = null,
-    val appSubFolder: String = SyncConfig.GOOGLE_APP_SUBFOLDER,
     val clientId: String = GoogleOAuthManager.getResolvedClientId(),
     val accountEmail: String = "",
     val accessToken: String = "",
     val refreshToken: String = "",
-    val scopes: List<String> = listOf(SCOPE_DRIVE_APPDATA),
+    val scopes: List<String> = listOf(SCOPE_DRIVE_FILE),
+    val googleDriveFolderId: String = "",
+    val googleDriveFolderName: String = SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME,
     private val httpClient: HttpClient? = null
 ) : RemoteStorageAdapter, RequiresAuth {
 
     override val providerType: SyncProviderType = SyncProviderType.GOOGLE_DRIVE
+    override var lastOperationError: String? = null
+        private set
 
     private var activeAccessToken: String = accessToken
+    private var resolvedVisibleFolderInfo: GoogleDriveFolderInfo? = null
 
     private val _authState = MutableStateFlow<AuthState>(
         if (accessToken.isNotBlank() || refreshToken.isNotBlank()) {
@@ -95,9 +115,9 @@ class GoogleDriveStorageAdapter(
     )
 
     override val securityNotice: String =
-        "HealthCoach connects to Google Drive using a private sandboxed App Data folder (appDataFolder). The application only accesses its own database files and cannot see or modify your personal documents or photos."
+        "HealthCoach stores its sync database in the visible My Drive folder '$googleDriveFolderName'. Google Picker grants access to the folder you choose; HealthCoach does not browse unrelated Drive files."
 
-    private val client: HttpClient by lazy {
+    private val clientDelegate = lazy {
         httpClient ?: HttpClient(CIO) {
             install(ContentNegotiation) {
                 json(Json {
@@ -109,17 +129,26 @@ class GoogleDriveStorageAdapter(
             }
         }
     }
+    private val client: HttpClient
+        get() = clientDelegate.value
+
+    override fun close() {
+        if (httpClient == null && clientDelegate.isInitialized()) {
+            clientDelegate.value.close()
+        }
+    }
 
     /**
-     * The resolved target directory where Google Drive application data files are stored / staged when using local fallback.
+     * The resolved target directory used by file-backed tests and local fallback storage.
      */
     val targetDirectory: String
         get() {
             if (!customBasePath.isNullOrBlank()) {
-                val cleanSub = appSubFolder.trimStart('/', '\\')
-                return FileUtils.joinPath(customBasePath, cleanSub)
+                val cleanFolderName = googleDriveFolderName.trimStart('/', '\\')
+                    .ifBlank { SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME }
+                return FileUtils.joinPath(customBasePath, cleanFolderName)
             }
-            return resolveGoogleDriveAppDirectory()
+            return resolveGoogleDriveAppDirectory(googleDriveFolderName)
         }
 
     override suspend fun authenticate(credentials: ProviderCredentials): Result<String> {
@@ -138,6 +167,96 @@ class GoogleDriveStorageAdapter(
         }
     }
 
+    suspend fun ensureVisibleFolder(): Result<GoogleDriveFolderInfo> {
+        return try {
+            if (!customBasePath.isNullOrBlank()) {
+                FileUtils.ensureDirectoryExists(targetDirectory)
+                Result.success(GoogleDriveFolderInfo(googleDriveFolderId.ifBlank { "local:$googleDriveFolderName" }, googleDriveFolderName))
+            } else {
+                Result.success(resolveVisibleFolder())
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun resolveVisibleFolder(): GoogleDriveFolderInfo {
+        resolvedVisibleFolderInfo?.let { return it }
+        if (googleDriveFolderId.isNotBlank()) {
+            val response = executeWithAuthRetry { token ->
+                client.get("$API_BASE_URL/$googleDriveFolderId") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    parameter("fields", "id,name,mimeType,trashed")
+                }
+            }
+            if (response.status != HttpStatusCode.OK) {
+                throw IllegalStateException(lastOperationError ?: "Unable to access the selected Google Drive folder. Re-authorize Drive access and choose the folder again.")
+            }
+            val folder = response.body<GoogleDriveFileItem>()
+            if (folder.mimeType != GOOGLE_FOLDER_MIME_TYPE || folder.trashed == true) {
+                throw IllegalStateException("The selected Google Drive destination is no longer a folder. Choose a folder again.")
+            }
+            return GoogleDriveFolderInfo(folder.id, folder.name).also { resolvedVisibleFolderInfo = it }
+        }
+
+        val folderName = googleDriveFolderName.ifBlank { SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME }
+        val existing = findVisibleFile(folderName, ROOT_FOLDER_ID)
+        if (existing != null && existing.mimeType == GOOGLE_FOLDER_MIME_TYPE) {
+            return GoogleDriveFolderInfo(existing.id, existing.name).also { resolvedVisibleFolderInfo = it }
+        }
+        val response = executeWithAuthRetry { token ->
+            client.post(API_BASE_URL) {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                contentType(ContentType.Application.Json)
+                parameter("fields", "id,name,mimeType")
+                setBody(GoogleDriveCreateFolderRequest(folderName))
+            }
+        }
+        if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.Created) {
+            throw IllegalStateException(lastOperationError ?: "Unable to create the '$folderName' folder in Google Drive (${response.status}).")
+        }
+        val createdFolder = response.body<GoogleDriveFileItem>()
+        if (createdFolder.id.isBlank()) throw IllegalStateException("Google Drive created the folder without returning its ID.")
+        Logger.i("GoogleDriveStorageAdapter: Created visible My Drive folder '$folderName'")
+        return GoogleDriveFolderInfo(createdFolder.id, createdFolder.name.ifBlank { folderName })
+            .also { resolvedVisibleFolderInfo = it }
+    }
+
+    private suspend fun findVisibleFile(name: String, parentId: String): GoogleDriveFileItem? {
+        val query = "name = '${escapeDriveQuery(name)}' and '$parentId' in parents and trashed = false"
+        val response = executeWithAuthRetry { token ->
+            client.get(API_BASE_URL) {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                parameter("spaces", "drive")
+                parameter("q", query)
+                parameter("pageSize", 100)
+                parameter("fields", "files(id,name,mimeType,parents,size,modifiedTime,md5Checksum,appProperties)")
+            }
+        }
+        if (response.status != HttpStatusCode.OK) {
+            throw IllegalStateException(lastOperationError ?: "Google Drive folder lookup failed (${response.status}).")
+        }
+        return response.body<GoogleDriveFileListResponse>().files.firstOrNull()
+    }
+
+    private suspend fun findSyncFile(fileName: String): GoogleDriveFileItem? {
+        val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
+        val folder = resolveVisibleFolder()
+        val visibleFile = findVisibleFile(gzFileName, folder.id)
+            ?: if (gzFileName != fileName) findVisibleFile(fileName, folder.id) else null
+        return visibleFile
+    }
+
+    private fun findLocalSyncFile(fileName: String): File? {
+        val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
+        val directory = File(targetDirectory)
+        return listOf(gzFileName, fileName).distinct().firstNotNullOfOrNull { name ->
+            File(directory, name).takeIf { it.isFile }
+        }
+    }
+
+    private fun escapeDriveQuery(value: String): String = value.replace("\\", "\\\\").replace("'", "\\'")
+
     override suspend fun disconnect(): Result<Unit> {
         activeAccessToken = ""
         _authState.value = AuthState.Unauthenticated
@@ -145,6 +264,7 @@ class GoogleDriveStorageAdapter(
     }
 
     private suspend fun executeWithAuthRetry(block: suspend (token: String) -> HttpResponse): HttpResponse {
+        lastOperationError = null
         var token = activeAccessToken
         var response = block(token)
         if (response.status == HttpStatusCode.Unauthorized && (refreshToken.isNotBlank() || clientId.isNotBlank())) {
@@ -157,6 +277,19 @@ class GoogleDriveStorageAdapter(
                 response = block(token)
             }
         }
+        if (response.status == HttpStatusCode.Forbidden) {
+            val errorBody = try { response.bodyAsText() } catch (_: Exception) { "" }
+            val missingScope = errorBody.contains("insufficientPermissions", ignoreCase = true) ||
+                errorBody.contains("insufficient_scope", ignoreCase = true) ||
+                errorBody.contains("insufficient authentication scopes", ignoreCase = true)
+            lastOperationError = if (missingScope) {
+                "Google Drive authorization is missing required permissions. Choose Re-authorize in Sync settings to grant the updated Drive access, then try again."
+            } else {
+                "Google Drive denied access to the selected folder or file. Re-authorize Drive access; if access is still denied, choose the destination folder again."
+            }
+        } else if (response.status == HttpStatusCode.Unauthorized) {
+            lastOperationError = "Google Drive authorization has expired or was revoked. Re-authorize in Sync settings and try again."
+        }
         return response
     }
 
@@ -168,13 +301,13 @@ class GoogleDriveStorageAdapter(
         if (!customBasePath.isNullOrBlank()) {
             return try {
                 if (!FileUtils.ensureDirectoryExists(targetDirectory)) {
-                    return Result.failure(IllegalStateException("Failed to access Google Drive AppData folder: $targetDirectory"))
+                    return Result.failure(IllegalStateException("Failed to access Google Drive sync folder: $targetDirectory"))
                 }
                 val isWritable = FileUtils.isDirectoryWritable(targetDirectory)
                 if (isWritable) {
                     Result.success(Unit)
                 } else {
-                    Result.failure(IllegalStateException("Google Drive AppData folder is not writable: $targetDirectory"))
+                    Result.failure(IllegalStateException("Google Drive sync folder is not writable: $targetDirectory"))
                 }
             } catch (e: Exception) {
                 Result.failure(e)
@@ -182,24 +315,9 @@ class GoogleDriveStorageAdapter(
         }
 
         return try {
-            Logger.i("GoogleDriveStorageAdapter: Testing connection against Google Drive AppData space...")
-            val response = executeWithAuthRetry { token ->
-                client.get(API_BASE_URL) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    parameter("spaces", "appDataFolder")
-                    parameter("pageSize", "1")
-                }
-            }
-
-            if (response.status == HttpStatusCode.OK) {
-                Logger.i("GoogleDriveStorageAdapter: Connection test successful (HTTP 200 OK)")
-                Result.success(Unit)
-            } else {
-                val errorBody = try { response.bodyAsText() } catch (_: Exception) { "" }
-                val errorMsg = "Google Drive API responded with HTTP ${response.status}: $errorBody"
-                Logger.w("GoogleDriveStorageAdapter: $errorMsg")
-                Result.failure(IllegalStateException(errorMsg))
-            }
+            val folder = resolveVisibleFolder()
+            Logger.i("GoogleDriveStorageAdapter: Visible Google Drive destination is '${folder.name}' (${folder.id})")
+            Result.success(Unit)
         } catch (e: Exception) {
             Logger.e("GoogleDriveStorageAdapter: testConnection failed: ${e.message}", e)
             Result.failure(e)
@@ -209,63 +327,21 @@ class GoogleDriveStorageAdapter(
     override suspend fun getFileMetadata(fileName: String): FileMetadata? {
         if (!isAuthenticated()) return null
 
-        val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
-
         if (!customBasePath.isNullOrBlank()) {
-            val gzPath = FileUtils.joinPath(targetDirectory, gzFileName)
-            val legacyPath = FileUtils.joinPath(targetDirectory, fileName)
-
-            val (filePath, resolvedName) = when {
-                FileUtils.fileExists(gzPath) -> gzPath to gzFileName
-                FileUtils.fileExists(legacyPath) -> legacyPath to fileName
-                else -> return null
-            }
-
-            val hash = FileUtils.calculateUncompressedSha256(filePath) ?: return null
-            val size = FileUtils.getFileSize(filePath)
-            val lastModified = FileUtils.getFileLastModified(filePath)
+            val file = findLocalSyncFile(fileName) ?: return null
+            val hash = FileUtils.calculateUncompressedSha256(file.absolutePath) ?: return null
 
             return FileMetadata(
-                name = resolvedName,
-                size = size,
-                lastModified = lastModified,
+                name = file.name,
+                size = file.length(),
+                lastModified = file.lastModified(),
                 sha256Hash = hash,
                 exists = true
             )
         }
 
         return try {
-            val gzQuery = "name = '$gzFileName' and trashed = false"
-            val response = executeWithAuthRetry { token ->
-                client.get(API_BASE_URL) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    parameter("spaces", "appDataFolder")
-                    parameter("q", gzQuery)
-                    parameter("fields", "files(id,name,size,modifiedTime,md5Checksum,appProperties)")
-                }
-            }
-
-            var fileItem: GoogleDriveFileItem? = null
-            if (response.status == HttpStatusCode.OK) {
-                fileItem = response.body<GoogleDriveFileListResponse>().files.firstOrNull()
-            }
-
-            if (fileItem == null && gzFileName != fileName) {
-                val legacyQuery = "name = '$fileName' and trashed = false"
-                val legacyResponse = executeWithAuthRetry { token ->
-                    client.get(API_BASE_URL) {
-                        header(HttpHeaders.Authorization, "Bearer $token")
-                        parameter("spaces", "appDataFolder")
-                        parameter("q", legacyQuery)
-                        parameter("fields", "files(id,name,size,modifiedTime,md5Checksum,appProperties)")
-                    }
-                }
-                if (legacyResponse.status == HttpStatusCode.OK) {
-                    fileItem = legacyResponse.body<GoogleDriveFileListResponse>().files.firstOrNull()
-                }
-            }
-
-            val file = fileItem ?: return null
+            val file = findSyncFile(fileName) ?: return null
             val sizeBytes = file.size?.toLongOrNull() ?: 0L
             val sha256 = file.appProperties?.get("sha256") ?: file.md5Checksum ?: ""
             val lastModified = try {
@@ -281,6 +357,7 @@ class GoogleDriveStorageAdapter(
                 exists = true
             )
         } catch (e: Exception) {
+            lastOperationError = e.message ?: "Unable to read Google Drive sync metadata."
             Logger.e("GoogleDriveStorageAdapter: getFileMetadata error: ${e.message}", e)
             null
         }
@@ -289,54 +366,16 @@ class GoogleDriveStorageAdapter(
     override suspend fun downloadFile(fileName: String, destinationPath: String): Boolean {
         if (!isAuthenticated()) return false
 
-        val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
-
         if (!customBasePath.isNullOrBlank()) {
-            val gzPath = FileUtils.joinPath(targetDirectory, gzFileName)
-            val legacyPath = FileUtils.joinPath(targetDirectory, fileName)
-            val sourcePath = when {
-                FileUtils.fileExists(gzPath) -> gzPath
-                FileUtils.fileExists(legacyPath) -> legacyPath
-                else -> return false
-            }
-            return FileUtils.decompressGzipIfNeeded(sourcePath, destinationPath)
+            val source = findLocalSyncFile(fileName) ?: return false
+            return FileUtils.decompressGzipIfNeeded(source.absolutePath, destinationPath)
         }
 
         return try {
-            val gzQuery = "name = '$gzFileName' and trashed = false"
-            val metaResponse = executeWithAuthRetry { token ->
-                client.get(API_BASE_URL) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    parameter("spaces", "appDataFolder")
-                    parameter("q", gzQuery)
-                    parameter("fields", "files(id,name)")
-                }
-            }
-
-            if (metaResponse.status != HttpStatusCode.OK) {
-                Logger.e("GoogleDriveStorageAdapter: File search failed with status: ${metaResponse.status}")
-                return false
-            }
-
-            var fileList = metaResponse.body<GoogleDriveFileListResponse>().files
-            if (fileList.isEmpty() && gzFileName != fileName) {
-                val legacyQuery = "name = '$fileName' and trashed = false"
-                val legacyMetaResponse = executeWithAuthRetry { token ->
-                    client.get(API_BASE_URL) {
-                        header(HttpHeaders.Authorization, "Bearer $token")
-                        parameter("spaces", "appDataFolder")
-                        parameter("q", legacyQuery)
-                        parameter("fields", "files(id,name)")
-                    }
-                }
-                if (legacyMetaResponse.status == HttpStatusCode.OK) {
-                    fileList = legacyMetaResponse.body<GoogleDriveFileListResponse>().files
-                }
-            }
-
-            val fileId = fileList.firstOrNull()?.id
+            val file = findSyncFile(fileName)
+            val fileId = file?.id
             if (fileId.isNullOrBlank()) {
-                Logger.w("GoogleDriveStorageAdapter: Remote file '$fileName' not found in appDataFolder")
+                Logger.w("GoogleDriveStorageAdapter: Remote file '$fileName' not found in the selected folder")
                 return false
             }
 
@@ -381,7 +420,51 @@ class GoogleDriveStorageAdapter(
             }
             decompressSuccess
         } catch (e: Exception) {
+            lastOperationError = e.message ?: "Unable to download the Google Drive sync database."
             Logger.e("GoogleDriveStorageAdapter: Error downloading file: ${e.message}", e)
+            false
+        }
+    }
+
+    override suspend fun createSchemaBackup(
+        fileName: String,
+        schemaVersion: Long,
+        expectedHash: String?
+    ): Boolean {
+        if (!isAuthenticated()) return false
+        val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
+
+        return try {
+            if (!customBasePath.isNullOrBlank()) {
+                val source = findLocalSyncFile(fileName) ?: return false
+                val sourcePath = source.absolutePath
+                val sourceHash = FileUtils.calculateUncompressedSha256(sourcePath) ?: return false
+                if (!expectedHash.isNullOrBlank() && sourceHash != expectedHash) return false
+                val backupPath = FileUtils.joinPath(
+                    targetDirectory,
+                    "${source.name}.schema-$schemaVersion.backup-${generateUuid()}"
+                )
+                if (!FileUtils.ensureDirectoryExists(targetDirectory)) return false
+                return FileUtils.copyFile(sourcePath, backupPath) &&
+                    FileUtils.calculateUncompressedSha256(backupPath) == sourceHash
+            }
+
+            val source = findSyncFile(fileName) ?: return false
+            val sourceHash = source.appProperties?.get("sha256") ?: source.md5Checksum
+            if (!expectedHash.isNullOrBlank() && sourceHash != expectedHash) return false
+
+            val backupName = "${source.name}.schema-$schemaVersion.backup-${generateUuid()}"
+            val folder = resolveVisibleFolder()
+            val response = executeWithAuthRetry { token ->
+                client.post("$API_BASE_URL/${source.id}/copy") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                    contentType(ContentType.Application.Json)
+                    setBody(GoogleDriveCopyFileRequest(backupName, listOf(folder.id)))
+                }
+            }
+            response.status == HttpStatusCode.OK || response.status == HttpStatusCode.Created
+        } catch (e: Exception) {
+            Logger.e("GoogleDriveStorageAdapter: Failed to create schema backup: ${e.message}", e)
             false
         }
     }
@@ -449,39 +532,9 @@ class GoogleDriveStorageAdapter(
             }
 
             val compressedBytes = tempGzFile.readBytes()
-
-            val gzQuery = "name = '$gzFileName' and trashed = false"
-            val searchResponse = executeWithAuthRetry { token ->
-                client.get(API_BASE_URL) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    parameter("spaces", "appDataFolder")
-                    parameter("q", gzQuery)
-                    parameter("fields", "files(id,name,appProperties,md5Checksum)")
-                }
-            }
-
-            if (searchResponse.status != HttpStatusCode.OK) {
-                Logger.e("GoogleDriveStorageAdapter: Upload pre-check failed with status: ${searchResponse.status}")
-                return false
-            }
-
-            var existingFiles = searchResponse.body<GoogleDriveFileListResponse>().files
-            if (existingFiles.isEmpty() && gzFileName != fileName) {
-                val legacyQuery = "name = '$fileName' and trashed = false"
-                val legacySearchResponse = executeWithAuthRetry { token ->
-                    client.get(API_BASE_URL) {
-                        header(HttpHeaders.Authorization, "Bearer $token")
-                        parameter("spaces", "appDataFolder")
-                        parameter("q", legacyQuery)
-                        parameter("fields", "files(id,name,appProperties,md5Checksum)")
-                    }
-                }
-                if (legacySearchResponse.status == HttpStatusCode.OK) {
-                    existingFiles = legacySearchResponse.body<GoogleDriveFileListResponse>().files
-                }
-            }
-
-            val existingFile = existingFiles.firstOrNull()
+            val folder = resolveVisibleFolder()
+            val existingFile = findVisibleFile(gzFileName, folder.id)
+                ?: if (gzFileName != fileName) findVisibleFile(fileName, folder.id) else null
 
             if (existingFile != null) {
                 // Optimistic concurrency check
@@ -495,7 +548,7 @@ class GoogleDriveStorageAdapter(
 
                 val fileId = existingFile.id
                 // Update metadata
-                executeWithAuthRetry { token ->
+                val metadataResponse = executeWithAuthRetry { token ->
                     client.patch("$API_BASE_URL/$fileId") {
                         header(HttpHeaders.Authorization, "Bearer $token")
                         contentType(ContentType.Application.Json)
@@ -506,6 +559,10 @@ class GoogleDriveStorageAdapter(
                             )
                         )
                     }
+                }
+                if (metadataResponse.status != HttpStatusCode.OK) {
+                    Logger.e("GoogleDriveStorageAdapter: File metadata update failed with status: ${metadataResponse.status}")
+                    return false
                 }
 
                 // Upload media content
@@ -519,14 +576,14 @@ class GoogleDriveStorageAdapter(
                 }
 
                 if (uploadResponse.status == HttpStatusCode.OK) {
-                    Logger.i("GoogleDriveStorageAdapter: Updated '$gzFileName' in Google Drive appDataFolder (${compressedBytes.size} bytes compressed)")
+                    Logger.i("GoogleDriveStorageAdapter: Updated '$gzFileName' in visible Google Drive folder '${folder.name}' (${compressedBytes.size} bytes compressed)")
                     true
                 } else {
                     Logger.e("GoogleDriveStorageAdapter: Upload media content failed with status: ${uploadResponse.status}")
                     false
                 }
             } else {
-                // Create file metadata in appDataFolder
+                // Create file metadata in the selected visible folder.
                 val createResponse = executeWithAuthRetry { token ->
                     client.post(API_BASE_URL) {
                         header(HttpHeaders.Authorization, "Bearer $token")
@@ -534,14 +591,14 @@ class GoogleDriveStorageAdapter(
                         setBody(
                             GoogleDriveCreateFileRequest(
                                 name = gzFileName,
-                                parents = listOf("appDataFolder"),
+                                parents = listOf(folder.id),
                                 appProperties = mapOf("sha256" to uncompressedHash, "compressed" to "true")
                             )
                         )
                     }
                 }
 
-                if (createResponse.status != HttpStatusCode.OK) {
+                if (createResponse.status != HttpStatusCode.OK && createResponse.status != HttpStatusCode.Created) {
                     Logger.e("GoogleDriveStorageAdapter: Create file metadata failed with status: ${createResponse.status}")
                     return false
                 }
@@ -560,7 +617,7 @@ class GoogleDriveStorageAdapter(
                 }
 
                 if (uploadResponse.status == HttpStatusCode.OK) {
-                    Logger.i("GoogleDriveStorageAdapter: Uploaded initial '$gzFileName' to Google Drive appDataFolder (${compressedBytes.size} bytes compressed)")
+                    Logger.i("GoogleDriveStorageAdapter: Uploaded initial '$gzFileName' to visible Google Drive folder '${folder.name}' (${compressedBytes.size} bytes compressed)")
                     true
                 } else {
                     Logger.e("GoogleDriveStorageAdapter: Upload initial content failed with status: ${uploadResponse.status}")
@@ -568,6 +625,7 @@ class GoogleDriveStorageAdapter(
                 }
             }
         } catch (e: Exception) {
+            lastOperationError = e.message ?: "Unable to upload the Google Drive sync database."
             Logger.e("GoogleDriveStorageAdapter: Error uploading to Google Drive: ${e.message}", e)
             false
         } finally {
@@ -578,49 +636,21 @@ class GoogleDriveStorageAdapter(
     override suspend fun deleteFile(fileName: String): Boolean {
         if (!isAuthenticated()) return false
         val gzFileName = if (fileName.endsWith(".gz")) fileName else "$fileName.gz"
+        val names = listOf(gzFileName, fileName).distinct()
 
         if (!customBasePath.isNullOrBlank()) {
-            val gzPath = FileUtils.joinPath(targetDirectory, gzFileName)
-            val legacyPath = FileUtils.joinPath(targetDirectory, fileName)
-            var deleted = false
-            if (FileUtils.fileExists(gzPath)) {
-                deleted = FileUtils.deleteFile(gzPath) || deleted
+            val directory = File(targetDirectory)
+            for (name in names) {
+                val file = File(directory, name)
+                if (file.exists() && !file.delete()) return false
             }
-            if (FileUtils.fileExists(legacyPath)) {
-                deleted = FileUtils.deleteFile(legacyPath) || deleted
-            }
-            return true
+            return names.none { File(directory, it).exists() }
         }
 
         return try {
-            val gzQuery = "name = '$gzFileName' and trashed = false"
-            val metaResponse = executeWithAuthRetry { token ->
-                client.get(API_BASE_URL) {
-                    header(HttpHeaders.Authorization, "Bearer $token")
-                    parameter("spaces", "appDataFolder")
-                    parameter("q", gzQuery)
-                    parameter("fields", "files(id,name)")
-                }
-            }
-
-            var fileList = if (metaResponse.status == HttpStatusCode.OK) {
-                metaResponse.body<GoogleDriveFileListResponse>().files
-            } else emptyList()
-
-            if (fileList.isEmpty() && gzFileName != fileName) {
-                val legacyQuery = "name = '$fileName' and trashed = false"
-                val legacyMetaResponse = executeWithAuthRetry { token ->
-                    client.get(API_BASE_URL) {
-                        header(HttpHeaders.Authorization, "Bearer $token")
-                        parameter("spaces", "appDataFolder")
-                        parameter("q", legacyQuery)
-                        parameter("fields", "files(id,name)")
-                    }
-                }
-                if (legacyMetaResponse.status == HttpStatusCode.OK) {
-                    fileList = legacyMetaResponse.body<GoogleDriveFileListResponse>().files
-                }
-            }
+            val folder = resolveVisibleFolder()
+            val fileList = names.mapNotNull { findVisibleFile(it, folder.id) }
+                .distinctBy { it.id }
 
             for (fileItem in fileList) {
                 val delResponse = executeWithAuthRetry { token ->
@@ -630,9 +660,12 @@ class GoogleDriveStorageAdapter(
                 }
                 if (delResponse.status != HttpStatusCode.OK && delResponse.status != HttpStatusCode.NoContent) {
                     Logger.w("GoogleDriveStorageAdapter: Delete file ${fileItem.id} returned status ${delResponse.status}")
+                    return false
                 }
             }
-            Logger.i("GoogleDriveStorageAdapter: Reset/deleted remote file '$fileName' on Google Drive")
+            val remaining = names.any { findVisibleFile(it, folder.id) != null }
+            if (remaining) return false
+            Logger.i("GoogleDriveStorageAdapter: Reset/deleted visible Google Drive file '$fileName' in '${folder.name}'")
             true
         } catch (e: Exception) {
             Logger.e("GoogleDriveStorageAdapter: Error deleting file '$fileName': ${e.message}", e)
@@ -648,16 +681,16 @@ class GoogleDriveStorageAdapter(
     }
 
     companion object {
-        const val SCOPE_DRIVE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"
+        const val SCOPE_DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
+        const val GOOGLE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
+        const val ROOT_FOLDER_ID = "root"
         const val API_BASE_URL = "https://www.googleapis.com/drive/v3/files"
         const val UPLOAD_BASE_URL = "https://www.googleapis.com/upload/drive/v3/files"
         const val DEFAULT_CLIENT_ID = "dummy-desktop-client-id.apps.googleusercontent.com"
 
-        fun resolveGoogleDriveAppDirectory(): String {
+        fun resolveGoogleDriveAppDirectory(folderName: String = SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME): String {
             val userHome = System.getProperty("user.home") ?: ""
             val userProfile = System.getenv("USERPROFILE") ?: ""
-
-            val cleanSub = SyncConfig.GOOGLE_APP_SUBFOLDER.trimStart('/', '\\')
 
             val baseRoot = if (userProfile.isNotBlank()) {
                 File(userProfile, ".healthcoach/google_drive")
@@ -666,7 +699,7 @@ class GoogleDriveStorageAdapter(
             } else {
                 File(System.getProperty("java.io.tmpdir") ?: "/tmp", "healthcoach/google_drive")
             }
-            val appDir = File(baseRoot, cleanSub)
+            val appDir = File(baseRoot, folderName.trimStart('/', '\\').ifBlank { SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME })
             return appDir.absolutePath
         }
     }

@@ -1,6 +1,7 @@
 package com.lbthomas.healthcoach.core.sync.auth
 
 import kotlinx.serialization.Serializable
+import com.lbthomas.healthcoach.core.sync.adapters.GoogleDriveFolderInfo
 
 @Serializable
 data class GoogleTokenValidationResult(
@@ -18,6 +19,11 @@ data class GoogleAuthSession(
     val refreshToken: String = "",
     val email: String = "",
     val expiresInSeconds: Long? = null
+)
+
+data class GoogleDriveFolderSelection(
+    val folder: GoogleDriveFolderInfo,
+    val session: GoogleAuthSession
 )
 
 expect object GoogleOAuthManager {
@@ -42,4 +48,6 @@ expect object GoogleOAuthManager {
      * Returns success with a new [GoogleAuthSession] if the silent refresh succeeds.
      */
     suspend fun trySilentTokenRefresh(clientId: String): Result<GoogleAuthSession>
+
+    suspend fun selectDriveFolder(): Result<GoogleDriveFolderSelection>
 }

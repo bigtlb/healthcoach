@@ -25,7 +25,7 @@ import com.lbthomas.healthcoach.core.share.buildFacebookUrl
 import com.lbthomas.healthcoach.core.share.buildRedditUrl
 import com.lbthomas.healthcoach.core.share.buildMastodonUrl
 import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
-import com.lbthomas.healthcoach.features.share.ShareDialogViewModel
+import com.lbthomas.healthcoach.features.share.ui.dialogs.ShareDialogViewModel
 import com.lbthomas.healthcoach.features.weight.data.WeightEntryData
 
 /**

@@ -1,0 +1,13 @@
+CREATE TABLE portionLabel (
+    id TEXT PRIMARY KEY NOT NULL,
+    label TEXT NOT NULL UNIQUE
+);
+
+insert:
+INSERT INTO portionLabel (id, label)
+VALUES (?, ?);
+
+selectAll:
+SELECT *
+FROM portionLabel
+ORDER BY label COLLATE NOCASE ASC, label ASC;

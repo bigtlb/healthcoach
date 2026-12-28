@@ -3,24 +3,29 @@ CREATE TABLE mealEntry (
     date TEXT NOT NULL,
     mealTime TEXT NOT NULL,
     foodId TEXT,
+    foodPortionId TEXT,
     foodName TEXT NOT NULL,
     foodDescription TEXT,
     brand TEXT,
-    unitName TEXT NOT NULL,
-    unitQuantity REAL NOT NULL,
-    caloriesPerUnit REAL NOT NULL,
+    portionLabelSnapshot TEXT NOT NULL,
+    portionQuantitySnapshot REAL NOT NULL,
+    portionMeasureUnitIdSnapshot TEXT,
+    portionMeasureUnitNameSnapshot TEXT,
+    portionMeasureUnitAbbreviationSnapshot TEXT,
     portionMultiplier REAL NOT NULL,
-    totalCalories REAL NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    totalCaloriesSnapshot REAL NOT NULL DEFAULT 0.0
 );
 
+CREATE INDEX mealEntry_foodId_updatedAt_idx ON mealEntry(foodId, updated_at);
+
 insert:
-INSERT INTO mealEntry (id, date, mealTime, foodId, foodName, foodDescription, brand, unitName, unitQuantity, caloriesPerUnit, portionMultiplier, totalCalories, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO mealEntry (id, date, mealTime, foodId, foodPortionId, foodName, foodDescription, brand, portionLabelSnapshot, portionQuantitySnapshot, portionMeasureUnitIdSnapshot, portionMeasureUnitNameSnapshot, portionMeasureUnitAbbreviationSnapshot, portionMultiplier, updated_at, totalCaloriesSnapshot)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 update:
 UPDATE mealEntry
-SET date = ?, mealTime = ?, foodId = ?, foodName = ?, foodDescription = ?, brand = ?, unitName = ?, unitQuantity = ?, caloriesPerUnit = ?, portionMultiplier = ?, totalCalories = ?, updated_at = ?
+SET date = ?, mealTime = ?, foodId = ?, foodPortionId = ?, foodName = ?, foodDescription = ?, brand = ?, portionLabelSnapshot = ?, portionQuantitySnapshot = ?, portionMeasureUnitIdSnapshot = ?, portionMeasureUnitNameSnapshot = ?, portionMeasureUnitAbbreviationSnapshot = ?, portionMultiplier = ?, updated_at = ?, totalCaloriesSnapshot = ?
 WHERE id = ?;
 
 delete:
@@ -37,6 +42,13 @@ SELECT *
 FROM mealEntry
 WHERE id = ?;
 
+selectLastUsedFoodPortionId:
+SELECT foodPortionId
+FROM mealEntry
+WHERE foodId = ? AND foodPortionId IS NOT NULL
+ORDER BY updated_at DESC, id DESC
+LIMIT 1;
+
 selectByDate:
 SELECT *
 FROM mealEntry
@@ -50,42 +62,12 @@ WHERE date >= ? AND date <= ?
 ORDER BY date ASC, updated_at ASC;
 
 selectDailyCalorieTotals:
-SELECT date, SUM(totalCalories) AS totalCalories
+SELECT mealEntry.date, SUM(mealEntry.totalCaloriesSnapshot) AS totalCalories
 FROM mealEntry
-GROUP BY date
-ORDER BY date ASC;
+GROUP BY mealEntry.date
+ORDER BY mealEntry.date ASC;
 
 selectDailyCalorieTotalByDate:
-SELECT SUM(totalCalories) AS totalCalories
+SELECT SUM(mealEntry.totalCaloriesSnapshot) AS totalCalories
 FROM mealEntry
-WHERE date = ?;
-
-selectFoodUsageStats:
-SELECT foodId, COUNT(*) AS usageCount, MAX(updated_at) AS lastUsedAt
-FROM mealEntry
-WHERE foodId IS NOT NULL
-GROUP BY foodId;
-
-selectRecentFoodItems:
-SELECT fi.*
-FROM foodItem fi
-JOIN (
-    SELECT foodId, MAX(updated_at) AS lastUsedAt
-    FROM mealEntry
-    WHERE foodId IS NOT NULL
-    GROUP BY foodId
-) me ON fi.id = me.foodId
-ORDER BY me.lastUsedAt DESC
-LIMIT :limit;
-
-selectFrequentFoodItems:
-SELECT fi.*
-FROM foodItem fi
-JOIN (
-    SELECT foodId, COUNT(*) AS usageCount, MAX(updated_at) AS lastUsedAt
-    FROM mealEntry
-    WHERE foodId IS NOT NULL
-    GROUP BY foodId
-) me ON fi.id = me.foodId
-ORDER BY me.usageCount DESC, me.lastUsedAt DESC
-LIMIT :limit;
+WHERE mealEntry.date = ?;

@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.createDatabaseForDriver
 import com.lbthomas.healthcoach.core.sync.handlers.*
+import com.lbthomas.healthcoach.features.foodjournal.data.DefaultNutrientData
 import kotlin.test.*
 
 class FoodJournalSyncTest {
@@ -56,15 +57,13 @@ class FoodJournalSyncTest {
     @Test
     fun testFoodItemSyncHandlers() {
         // Insert master food on dbA
-        dbA.foodItemQueries.insert(
+        dbA.foodItemQueries.insertWithSource(
             id = "food-1",
             name = "Oatmeal",
             brand = "Quaker",
-            upc = "0123456789",
             description = "Rolled oats",
-            unitName = "Cup",
-            unitQuantity = 1.0,
-            caloriesPerUnit = 150.0,
+            sourceFdcId = "sr-test-171688",
+            defaultPortionId = null,
             updated_at = 1000L
         )
 
@@ -76,18 +75,17 @@ class FoodJournalSyncTest {
         val foodOnB = dbB.foodItemQueries.selectById("food-1").executeAsOneOrNull()
         assertNotNull(foodOnB)
         assertEquals("Oatmeal", foodOnB.name)
-        assertEquals(150.0, foodOnB.caloriesPerUnit)
+        assertEquals("Rolled oats", foodOnB.description)
+        assertEquals("sr-test-171688", foodOnB.sourceFdcId)
 
         // Delete on dbA in 3-way merge
-        dbBase.foodItemQueries.insert(
+        dbBase.foodItemQueries.insertWithSource(
             id = "food-1",
             name = "Oatmeal",
             brand = "Quaker",
-            upc = "0123456789",
             description = "Rolled oats",
-            unitName = "Cup",
-            unitQuantity = 1.0,
-            caloriesPerUnit = 150.0,
+            sourceFdcId = "sr-test-171688",
+            defaultPortionId = null,
             updated_at = 1000L
         )
         FoodItemTableSyncHandler.delete(dbA, "food-1")
@@ -99,21 +97,25 @@ class FoodJournalSyncTest {
 
     @Test
     fun testMealEntrySyncHandlers() {
+        listOf(dbA, dbB, dbBase).forEach(DefaultNutrientData::ensureSeedData)
         // Insert meal entry on dbA
         dbA.mealEntryQueries.insert(
             id = "meal-1",
             date = "2026-09-30",
             mealTime = "BREAKFAST",
             foodId = "food-1",
+            foodPortionId = "portion-logical-1",
             foodName = "Oatmeal",
             foodDescription = "Rolled oats",
             brand = "Quaker",
-            unitName = "Cup",
-            unitQuantity = 1.0,
-            caloriesPerUnit = 150.0,
+            portionLabelSnapshot = "Serving",
+            portionQuantitySnapshot = 1.0,
+            portionMeasureUnitIdSnapshot = "unit-cup",
+            portionMeasureUnitNameSnapshot = "Cup",
+            portionMeasureUnitAbbreviationSnapshot = "cup",
             portionMultiplier = 1.5,
-            totalCalories = 225.0,
-            updated_at = 1000L
+            updated_at = 1000L,
+            totalCaloriesSnapshot = 225.0
         )
 
         val stats = MealEntryTableSyncHandler.unionMerge(localDb = dbA, remoteDb = dbB)
@@ -124,6 +126,150 @@ class FoodJournalSyncTest {
         assertNotNull(mealOnB)
         assertEquals("2026-09-30", mealOnB.date)
         assertEquals("BREAKFAST", mealOnB.mealTime)
-        assertEquals(225.0, mealOnB.totalCalories)
+        assertEquals("portion-logical-1", mealOnB.foodPortionId)
+        assertEquals("Cup", mealOnB.portionMeasureUnitNameSnapshot)
+        assertEquals(225.0, mealOnB.totalCaloriesSnapshot)
+    }
+
+    @Test
+    fun testFoodNutrientSyncHandler() {
+        listOf(dbA, dbB, dbBase).forEach(DefaultNutrientData::ensureSeedData)
+        dbA.foodItemQueries.insertWithSource(
+            id = "food-nutrient-sync",
+            name = "Synced food",
+            brand = null,
+            description = null,
+            sourceFdcId = null,
+            defaultPortionId = "portion-nutrient-sync",
+            updated_at = 1000L
+        )
+        dbA.foodPortionQueries.insert(
+            id = "portion-nutrient-sync",
+            foodItemId = "food-nutrient-sync",
+            label = "Serving",
+            quantity = 1.0,
+            foodUnitId = "unit-each",
+            basisPortionId = null,
+            multiplier = null,
+            updated_at = 1000L
+        )
+        dbA.foodNutrientQueries.insert(
+            id = "food-nutrient-row-sync",
+            foodPortionId = "portion-nutrient-sync",
+            nutrientTypeId = DefaultNutrientData.ENERGY_TYPE_ID,
+            nutrientUnitId = DefaultNutrientData.ENERGY_UNIT_ID,
+            value_ = 135.0,
+            provenanceId = DefaultNutrientData.USER_PROVENANCE_ID,
+            updated_at = 1000L
+        )
+
+        FoodItemTableSyncHandler.unionMerge(localDb = dbA, remoteDb = dbB)
+        FoodPortionTableSyncHandler.unionMerge(localDb = dbA, remoteDb = dbB)
+        val stats = FoodNutrientTableSyncHandler.unionMerge(localDb = dbA, remoteDb = dbB)
+
+        assertEquals(1, stats.uploaded)
+        assertEquals(0, stats.downloaded)
+        val nutrientOnB = dbB.foodNutrientQueries.selectByFoodPortionId("portion-nutrient-sync")
+            .executeAsList().single()
+        assertEquals(135.0, nutrientOnB.value_)
+    }
+
+    @Test
+    fun testSyncDeletionOfBasisPortionRemovesDerivedPortionsAndNutrients() {
+        dbA.foodItemQueries.insert(
+            id = "food-portion-delete",
+            name = "Food with portions",
+            brand = null,
+            description = null,
+            defaultPortionId = "portion-basis-delete",
+            updated_at = 100L
+        )
+        dbA.foodPortionQueries.insert(
+            id = "portion-basis-delete",
+            foodItemId = "food-portion-delete",
+            label = "Serving",
+            quantity = 1.0,
+            foodUnitId = "unit-each",
+            basisPortionId = null,
+            multiplier = null,
+            updated_at = 100L
+        )
+        dbA.foodPortionQueries.insert(
+            id = "portion-derived-delete",
+            foodItemId = "food-portion-delete",
+            label = "Package",
+            quantity = 2.0,
+            foodUnitId = "unit-each",
+            basisPortionId = "portion-basis-delete",
+            multiplier = 2.0,
+            updated_at = 100L
+        )
+        dbA.foodNutrientQueries.insert(
+            id = "food-nutrient-basis-delete",
+            foodPortionId = "portion-basis-delete",
+            nutrientTypeId = DefaultNutrientData.ENERGY_TYPE_ID,
+            nutrientUnitId = DefaultNutrientData.ENERGY_UNIT_ID,
+            value_ = 100.0,
+            provenanceId = "provenance-user",
+            updated_at = 100L
+        )
+
+        FoodPortionTableSyncHandler.delete(dbA, "portion-basis-delete")
+
+        assertTrue(dbA.foodPortionQueries.selectByFoodItemId("food-portion-delete").executeAsList().isEmpty())
+        assertTrue(dbA.foodNutrientQueries.selectByFoodPortionId("portion-basis-delete").executeAsList().isEmpty())
+    }
+
+    @Test
+    fun testSyncDeletionOfFoodCascadesCatalogChildren() {
+        listOf(dbA, dbB, dbBase).forEach { database ->
+            database.foodItemQueries.insert(
+                id = "food-tree-delete",
+                name = "Food with linked records",
+                brand = null,
+                description = null,
+                defaultPortionId = "portion-tree-basis",
+                updated_at = 100L
+            )
+            database.foodCodeQueries.insert("food-tree-code", "food-tree-delete", "tree-delete-code", 100L)
+            database.foodPortionQueries.insert(
+                id = "portion-tree-basis",
+                foodItemId = "food-tree-delete",
+                label = "Serving",
+                quantity = 1.0,
+                foodUnitId = "unit-each",
+                basisPortionId = null,
+                multiplier = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-tree-derived",
+                foodItemId = "food-tree-delete",
+                label = "Package",
+                quantity = 2.0,
+                foodUnitId = "unit-each",
+                basisPortionId = "portion-tree-basis",
+                multiplier = 2.0,
+                updated_at = 100L
+            )
+            database.foodNutrientQueries.insert(
+                id = "food-tree-energy",
+                foodPortionId = "portion-tree-basis",
+                nutrientTypeId = DefaultNutrientData.ENERGY_TYPE_ID,
+                nutrientUnitId = DefaultNutrientData.ENERGY_UNIT_ID,
+                value_ = 100.0,
+                provenanceId = "provenance-user",
+                updated_at = 100L
+            )
+        }
+
+        FoodItemTableSyncHandler.delete(dbA, "food-tree-delete")
+        val stats = FoodItemTableSyncHandler.threeWayMerge(baseDb = dbBase, localDb = dbA, remoteDb = dbB)
+
+        assertEquals(1, stats.uploaded)
+        assertNull(dbB.foodItemQueries.selectById("food-tree-delete").executeAsOneOrNull())
+        assertTrue(dbB.foodCodeQueries.selectByFoodItemId("food-tree-delete").executeAsList().isEmpty())
+        assertTrue(dbB.foodPortionQueries.selectByFoodItemId("food-tree-delete").executeAsList().isEmpty())
+        assertTrue(dbB.foodNutrientQueries.selectByFoodPortionId("portion-tree-basis").executeAsList().isEmpty())
     }
 }

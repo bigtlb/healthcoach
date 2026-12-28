@@ -12,8 +12,8 @@ import androidx.compose.ui.unit.dp
 import com.lbthomas.healthcoach.core.enums.SelectedPage
 import com.lbthomas.healthcoach.core.ui.HorizontalSplitPane
 import com.lbthomas.healthcoach.features.bloodpressure.BloodPressureView
-import com.lbthomas.healthcoach.features.foodjournal.JournalView
-import com.lbthomas.healthcoach.features.graphs.GraphsView
+import com.lbthomas.healthcoach.features.foodjournal.ui.screens.FoodJournalScreen
+import com.lbthomas.healthcoach.features.graphs.ui.screens.GraphsView
 import com.lbthomas.healthcoach.features.weight.WeightView
 
 @Composable
@@ -27,6 +27,7 @@ fun AppContent(
     showAddBloodPressureEntry: Boolean,
     onAddBloodPressureDismiss: () -> Unit = {},
     showLogFood: Boolean = false,
+    scannedFoodCode: String? = null,
     onLogFoodDismiss: () -> Unit = {},
     onRequestFocus: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -57,8 +58,9 @@ fun AppContent(
                             onAddDismiss = onAddBloodPressureDismiss,
                             onRequestFocus = onRequestFocus
                         )
-                        SelectedPage.JournalView -> JournalView(
+                        SelectedPage.JournalView -> FoodJournalScreen(
                             showLogFood = showLogFood,
+                            scannedFoodCode = scannedFoodCode,
                             isWideLayout = true,
                             onLogFoodDismiss = onLogFoodDismiss,
                             onRequestFocus = onRequestFocus
@@ -79,8 +81,9 @@ fun AppContent(
                     onRequestFocus = onRequestFocus
                 )
 
-                SelectedPage.JournalView -> JournalView(
+                SelectedPage.JournalView -> FoodJournalScreen(
                     showLogFood = showLogFood,
+                    scannedFoodCode = scannedFoodCode,
                     isWideLayout = false,
                     onLogFoodDismiss = onLogFoodDismiss,
                     onRequestFocus = onRequestFocus

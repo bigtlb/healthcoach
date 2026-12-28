@@ -390,7 +390,7 @@ fun BloodPressureEntryEditDialog(
     }
 }
 
-@Preview(name = "Blood Pressure Entry Dialog")
+@Preview(name = "Blood Pressure Entry Dialog", widthDp = 800, heightDp = 900, showBackground = true)
 @Composable
 fun BloodPressureEntryEditDialogPreview() {
     KoinApplication(
@@ -412,7 +412,7 @@ fun BloodPressureEntryEditDialogPreview() {
     )
 }
 
-@Preview(name = "Add Blood Pressure Dialog")
+@Preview(name = "Add Blood Pressure Dialog", widthDp = 800, heightDp = 900, showBackground = true)
 @Composable
 fun BloodPressureAddDialogPreview() {
     KoinApplication(

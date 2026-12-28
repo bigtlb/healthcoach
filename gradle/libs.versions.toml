@@ -27,6 +27,7 @@ koinVersion = "4.2.2"
 kotlinxDatetimeVersion = "0.8.0"
 kotlinxSerializationVersion = "1.13.0"
 playServicesAuthVersion = "22.0.0"
+playServicesCodeScannerVersion = "16.1.0"
 slf4jVersion = "2.0.20"
 sqlDelightVersion = "2.4.1"
 vicoVersion = "3.3.1"
@@ -65,6 +66,7 @@ koin-test-junit5 = { group = "io.insert-koin", name = "koin-test-junit5", versio
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetimeVersion" }
 kotlinx-serialization = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationVersion" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuthVersion" }
+play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "playServicesCodeScannerVersion" }
 slf4j = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4jVersion" }
 jmdns = { group = "org.jmdns", name = "jmdns", version.ref = "jmdnsVersion" }
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core", version.ref = "ktorVersion" }

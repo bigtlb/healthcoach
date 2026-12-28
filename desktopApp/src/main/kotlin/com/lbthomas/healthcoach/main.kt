@@ -6,6 +6,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
@@ -39,6 +48,7 @@ fun main() {
     }
     // Before application {}: it starts the window system, which reads this setting only once
     applyMacTitleBarAppearance(GlobalContext.get().get<SettingsStore>().settings.value.appearance.themeMode)
+    val isMacOS = System.getProperty("os.name", "").lowercase().contains("mac")
 
     application {
         val settingsViewModel = GlobalContext.get().get<SettingsViewModel>()
@@ -94,7 +104,25 @@ fun main() {
 
             ReusableContentHost(active = !windowState.isMinimized) {
                 ProvideDynamicDensity(window) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onPreviewKeyEvent { keyEvent ->
+                                val isQuitShortcut = !isMacOS &&
+                                    keyEvent.type == KeyEventType.KeyDown &&
+                                    keyEvent.key == Key.Q &&
+                                    keyEvent.isCtrlPressed &&
+                                    !keyEvent.isAltPressed &&
+                                    !keyEvent.isShiftPressed &&
+                                    !keyEvent.isMetaPressed
+                                if (isQuitShortcut) {
+                                    shutdown.requestShutdown()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                    ) {
                         App()
 
                         if (shutdown.isShuttingDown) {

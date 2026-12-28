@@ -1,7 +1,7 @@
 package com.lbthomas.healthcoach.core.sync
 
+import com.lbthomas.healthcoach.Database
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -10,7 +10,8 @@ data class SyncMetadata(
     val lastSyncedTimestamp: Long? = null,
     val lastSyncStatus: String = "Never",
     val lastSyncError: String? = null,
-    val localSchemaVersion: Long = 3L
+    val localSchemaVersion: Long = Database.Companion.Schema.version,
+    val remoteSchemaVersion: Long? = null
 ) {
     companion object {
         private val json = Json {

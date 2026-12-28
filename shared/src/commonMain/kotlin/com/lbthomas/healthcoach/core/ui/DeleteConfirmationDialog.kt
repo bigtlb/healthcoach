@@ -95,7 +95,7 @@ fun DeleteConfirmationDialog(
     )
 }
 
-@Preview(name = "Delete Confirmation - Simple")
+@Preview(name = "Delete Confirmation - Simple", widthDp = 480, heightDp = 480, showBackground = true)
 @Composable
 private fun DeleteConfirmationDialogPreview() {
     DeleteConfirmationDialog(
@@ -106,7 +106,7 @@ private fun DeleteConfirmationDialogPreview() {
     )
 }
 
-@Preview(name = "Delete Confirmation - With Note")
+@Preview(name = "Delete Confirmation - With Note", widthDp = 480, heightDp = 480, showBackground = true)
 @Composable
 private fun DeleteConfirmationDialogWithNotePreview() {
     DeleteConfirmationDialog(

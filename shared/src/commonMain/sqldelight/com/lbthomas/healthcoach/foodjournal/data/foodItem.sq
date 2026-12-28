@@ -2,21 +2,30 @@ CREATE TABLE foodItem (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
     brand TEXT,
-    upc TEXT,
     description TEXT,
-    unitName TEXT NOT NULL,
-    unitQuantity REAL NOT NULL,
-    caloriesPerUnit REAL NOT NULL,
-    updated_at INTEGER NOT NULL
+    defaultPortionId TEXT,
+    updated_at INTEGER NOT NULL,
+    sourceFdcId TEXT
 );
 
+CREATE INDEX foodItem_name_idx ON foodItem(name);
+
 insert:
-INSERT INTO foodItem (id, name, brand, upc, description, unitName, unitQuantity, caloriesPerUnit, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO foodItem (id, name, brand, description, defaultPortionId, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
 
 update:
 UPDATE foodItem
-SET name = ?, brand = ?, upc = ?, description = ?, unitName = ?, unitQuantity = ?, caloriesPerUnit = ?, updated_at = ?
+SET name = ?, brand = ?, description = ?, defaultPortionId = ?, updated_at = ?
+WHERE id = ?;
+
+insertWithSource:
+INSERT INTO foodItem (id, name, brand, description, sourceFdcId, defaultPortionId, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+updateWithSource:
+UPDATE foodItem
+SET name = ?, brand = ?, description = ?, sourceFdcId = ?, defaultPortionId = ?, updated_at = ?
 WHERE id = ?;
 
 delete:
@@ -38,3 +47,46 @@ SELECT *
 FROM foodItem
 WHERE name LIKE '%' || :query || '%' OR (brand IS NOT NULL AND brand LIKE '%' || :query || '%')
 ORDER BY name ASC;
+
+selectCatalogSummaries:
+SELECT
+    fi.id AS id,
+    fi.name AS name,
+    fi.brand AS brand,
+    fi.description AS description,
+    chosen.id AS defaultPortionId,
+    COALESCE(chosen.label, 'serving') AS portionLabel,
+    chosen.quantity AS portionQuantity,
+    portionUnit.name AS foodUnitName,
+    CASE
+        WHEN energy.value IS NULL THEN 0.0
+        ELSE energy.value * COALESCE(chosen.multiplier, 1.0)
+    END AS caloriesPerUnit,
+    COALESCE(usage.usageCount, 0) AS usageCount,
+    COALESCE(usage.lastUsedAt, 0) AS lastUsedAt
+FROM foodItem fi
+LEFT JOIN foodPortion chosen ON chosen.id = CASE
+    WHEN EXISTS (
+        SELECT 1
+        FROM foodPortion selected
+        WHERE selected.id = fi.defaultPortionId AND selected.foodItemId = fi.id
+    ) THEN fi.defaultPortionId
+    ELSE (
+        SELECT basis.id
+        FROM foodPortion basis
+        WHERE basis.foodItemId = fi.id AND basis.basisPortionId IS NULL
+        ORDER BY basis.label ASC
+        LIMIT 1
+    )
+END
+LEFT JOIN foodUnit portionUnit ON portionUnit.id = chosen.foodUnitId
+LEFT JOIN foodNutrient energy
+    ON energy.foodPortionId = COALESCE(chosen.basisPortionId, chosen.id)
+    AND energy.nutrientTypeId = 'nutrient-energy'
+LEFT JOIN (
+    SELECT foodId, COUNT(*) AS usageCount, MAX(updated_at) AS lastUsedAt
+    FROM mealEntry
+    WHERE foodId IS NOT NULL
+    GROUP BY foodId
+) usage ON usage.foodId = fi.id
+ORDER BY fi.name ASC;

@@ -1,8 +1,7 @@
 package com.lbthomas.healthcoach.features.graphs
 
 import com.lbthomas.healthcoach.features.graphs.ui.TimeFrameChartRangeProvider
-import com.lbthomas.healthcoach.features.graphs.ui.components.calculateOptimalYStep
-import com.lbthomas.healthcoach.features.graphs.ui.components.createBottomAxisValueFormatter
+import com.lbthomas.healthcoach.features.graphs.ui.model.calculateOptimalYStep
 import com.patrykandpatrick.vico.compose.common.data.MutableExtraStore
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
@@ -77,11 +76,11 @@ class ChartRangeProviderTest {
     @Test
     fun testBottomAxisValueFormatterOutputsYYMMForLongTimeFrame() {
         val dateJan26 = LocalDate(2026, 1, 15)
-        val formattedJan26 = com.lbthomas.healthcoach.features.graphs.ui.components.formatBottomAxisDate(dateJan26, daySpan = 1000)
+        val formattedJan26 = com.lbthomas.healthcoach.features.graphs.ui.model.formatBottomAxisDate(dateJan26, daySpan = 1000)
         assertEquals("26/01", formattedJan26)
 
         val dateNov24 = LocalDate(2024, 11, 2)
-        val formattedNov24 = com.lbthomas.healthcoach.features.graphs.ui.components.formatBottomAxisDate(dateNov24, daySpan = 1000)
+        val formattedNov24 = com.lbthomas.healthcoach.features.graphs.ui.model.formatBottomAxisDate(dateNov24, daySpan = 1000)
         assertEquals("24/11", formattedNov24)
     }
 }

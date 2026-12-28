@@ -457,6 +457,13 @@ jobs:
           echo "" >> $NOTES_FILE
           cat $NOTES_FILE
 
+      - name: Generate database schema compatibility history
+        run: |
+          python3 scripts/generate_schema_compatibility.py \
+            --target-tag "${{ steps.release_tag.outputs.tag }}" \
+            --output release-assets/database-schema-history.json \
+            --notes-file RELEASE_NOTES.md
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:

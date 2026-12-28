@@ -4,6 +4,17 @@ package com.lbthomas.healthcoach.core.sync
  * Common abstraction for remote/external storage backends.
  */
 interface RemoteStorageAdapter {
+    /** Release resources owned by this adapter once its caller is done with it. */
+    fun close() = Unit
+
+    val lastOperationError: String?
+        get() = null
+
+    val lastUploadErrorIsSchemaMismatch: Boolean
+        get() = false
+
+    val lastRemoteSchemaVersion: Long?
+        get() = null
     /**
      * The type of storage provider implemented by this adapter.
      */
@@ -28,6 +39,16 @@ interface RemoteStorageAdapter {
         fileName: String = SyncConfig.DEFAULT_REMOTE_DB_NAME,
         destinationPath: String
     ): Boolean
+
+    /**
+     * Preserve the current remote database before replacing it with a migrated copy.
+     * Providers that do not support versioned backups return false by default.
+     */
+    suspend fun createSchemaBackup(
+        fileName: String,
+        schemaVersion: Long,
+        expectedHash: String?
+    ): Boolean = false
 
     /**
      * Atomically upload a local file to the remote storage.

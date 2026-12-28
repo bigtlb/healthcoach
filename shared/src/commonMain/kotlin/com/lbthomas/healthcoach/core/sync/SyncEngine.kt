@@ -11,6 +11,8 @@ import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed class SyncResult {
     data class Success(
@@ -36,17 +38,29 @@ class SyncEngine(
     private val driverFactory: DriverFactory,
     private val settingsStore: SettingsStore? = null,
     private val discoveryBrowser: PeerDiscoveryBrowser? = null,
+    private val adapterFactory: (SyncConfig, PeerDiscoveryBrowser?, ((String, Int) -> Unit)?) -> RemoteStorageAdapter =
+        { config, browser, onAddressUpdated ->
+            StorageAdapterFactory.createAdapter(config, browser, onAddressUpdated)
+        },
     val tableHandlers: List<TableSyncHandler> = listOf(
         WeightTableSyncHandler,
         BloodPressureTableSyncHandler,
         FoodUnitTableSyncHandler,
         FoodItemTableSyncHandler,
+        FoodCodeConflictTableSyncHandler,
+        FoodCodeTableSyncHandler,
+        FoodPortionTableSyncHandler,
+        FoodNutrientTableSyncHandler,
         MealEntryTableSyncHandler,
         ProfileTableSyncHandler
     )
 ) {
+    private val syncAttemptMutex = Mutex()
+
     companion object {
         private const val MAX_SYNC_RETRIES = 3
+        private const val SCHEMA_COMPATIBILITY_URL =
+            "https://bigtlb.github.io/healthcoach/database-schema-compatibility.html"
     }
 
     fun getSyncDirectory(): String {
@@ -91,19 +105,16 @@ class SyncEngine(
         val legacyDbPath = FileUtils.joinPath(syncDir, "synced_cache.db")
         val legacyGzPath = FileUtils.joinPath(syncDir, "synced_cache.db.gz")
         val compressedCachePath = getSyncedCachePath(providerType)
-        val metaPath = getSyncedCacheMetaPath(providerType)
 
         if (!hasSyncedCache(providerType)) {
             if (FileUtils.fileExists(legacyDbPath)) {
                 Logger.i("Migrating legacy uncompressed synced_cache.db to $compressedCachePath")
-                if (FileUtils.compressGzip(legacyDbPath, compressedCachePath)) {
-                    FileUtils.writeUtf8String(metaPath, targetKey)
+                if (storeBaseCache(legacyDbPath, providerType, targetKey)) {
                     FileUtils.deleteFile(legacyDbPath)
                 }
             } else if (FileUtils.fileExists(legacyGzPath)) {
                 Logger.i("Migrating legacy synced_cache.db.gz to $compressedCachePath")
-                if (FileUtils.copyFile(legacyGzPath, compressedCachePath)) {
-                    FileUtils.writeUtf8String(metaPath, targetKey)
+                if (storeBaseCache(legacyGzPath, providerType, targetKey, sourceIsCompressed = true)) {
                     FileUtils.deleteFile(legacyGzPath)
                 }
             }
@@ -150,6 +161,8 @@ class SyncEngine(
                         lastSyncStatus = metadata.lastSyncStatus,
                         lastSyncTime = metadata.lastSyncedTimestamp,
                         lastSyncHash = metadata.lastSyncedHash,
+                        lastLocalSchemaVersion = metadata.localSchemaVersion,
+                        lastRemoteSchemaVersion = metadata.remoteSchemaVersion ?: it.sync.lastRemoteSchemaVersion,
                         lastSyncError = metadata.lastSyncError,
                         lastSyncFailed = metadata.lastSyncStatus.startsWith("Error")
                     )
@@ -174,7 +187,15 @@ class SyncEngine(
         var retries = 0
         while (retries < MAX_SYNC_RETRIES) {
             currentCoroutineContext().ensureActive()
-            val result = executeSyncAttempt(config)
+            val result = syncAttemptMutex.withLock {
+                try {
+                    executeSyncAttempt(config)
+                } finally {
+                    if (!FileUtils.deleteFile(getRemoteStagingPath())) {
+                        Logger.w("Failed to remove temporary remote staging database")
+                    }
+                }
+            }
             if (result !is SyncResult.ConflictResolved) {
                 return result
             }
@@ -192,10 +213,10 @@ class SyncEngine(
     }
 
     private suspend fun executeSyncAttempt(config: SyncConfig): SyncResult {
-        val adapter = StorageAdapterFactory.createAdapter(
-            config = config,
-            discoveryBrowser = discoveryBrowser,
-            onServerAddressUpdated = { newHost, newPort ->
+        val adapter = adapterFactory(
+            config,
+            discoveryBrowser
+        ) { newHost, newPort ->
                 settingsStore?.updateSettings {
                     it.copy(
                         peerSync = it.peerSync.copy(
@@ -205,9 +226,7 @@ class SyncEngine(
                     )
                 }
             }
-        )
         val remoteFileName = config.remoteFileName.ifBlank { SyncConfig.DEFAULT_REMOTE_DB_NAME }
-        val syncDir = getSyncDirectory()
         val providerType = config.providerType
         val compressedCachePath = getSyncedCachePath(providerType)
         val workingCachePath = getSyncedWorkingCachePath(providerType)
@@ -218,6 +237,9 @@ class SyncEngine(
 
         try {
             currentCoroutineContext().ensureActive()
+            if (!FileUtils.deleteFile(stagingPath) || FileUtils.fileExists(stagingPath)) {
+                throw IllegalStateException("Could not clear a previous remote staging database.")
+            }
 
             // 0. Invalidate cache if the target configuration for this provider has changed
             migrateLegacyCacheIfNeeded(providerType, currentTargetKey)
@@ -246,140 +268,47 @@ class SyncEngine(
             // 2. Check if remote file exists
             val remoteMetadata = adapter.getFileMetadata(remoteFileName)
 
-            if (remoteMetadata == null || !remoteMetadata.exists) {
-                // Remote does not exist: Initial Upload
-                Logger.i("Remote database does not exist. Performing initial upload of local database.")
-                FileUtils.copyFile(liveDbPath, stagingPath)
-                val initStagingDriver = driverFactory.createDriverForPath(stagingPath)
-                try {
-                    incrementalVacuum(initStagingDriver)
-                } catch (e: Exception) {
-                    Logger.w("Failed to vacuum staging database prior to initial upload: ${e.message}")
-                }
-                val uploadSuccess = adapter.uploadFile(stagingPath, remoteFileName, null)
-                if (!uploadSuccess) {
-                    val err = "Failed to upload local database to remote storage"
-                    val metadata = SyncMetadata(
-                        lastSyncedTimestamp = currentEpochMillis(),
-                        lastSyncStatus = "Error: Upload",
-                        lastSyncError = err
-                    )
-                    saveSyncMetadata(metadata)
-                    return SyncResult.Error(IllegalStateException(err), err)
-                }
-
-                // Compress staging database to persistent base cache
-                FileUtils.compressGzip(stagingPath, compressedCachePath)
-                FileUtils.writeUtf8String(metaPath, currentTargetKey)
-                val finalHash = FileUtils.calculateFileSha256(stagingPath)
-                val localRecordCount = tableHandlers.sumOf { it.selectRecordCount(localDatabase) }
-                val stats = SyncStats(uploaded = localRecordCount, downloaded = 0)
-                val msg = stats.toSummaryMessage()
+            if (remoteMetadata == null && adapter.lastOperationError != null) {
+                val operationError = adapter.lastOperationError!!
                 val metadata = SyncMetadata(
-                    lastSyncedHash = finalHash,
                     lastSyncedTimestamp = currentEpochMillis(),
-                    lastSyncStatus = "Success (${stats.uploaded} uploaded, ${stats.downloaded} downloaded)",
-                    lastSyncError = null,
-                    localSchemaVersion = Database.Companion.Schema.version
+                    lastSyncStatus = "Error: Remote metadata",
+                    lastSyncError = operationError
                 )
                 saveSyncMetadata(metadata)
-                return SyncResult.Success(msg, metadata, stats)
+                return SyncResult.Error(IllegalStateException(operationError), operationError)
+            }
+
+            if (remoteMetadata == null || !remoteMetadata.exists) {
+                return initialUpload(
+                    adapter = adapter,
+                    remoteFileName = remoteFileName,
+                    liveDbPath = liveDbPath,
+                    stagingPath = stagingPath,
+                    providerType = providerType,
+                    currentTargetKey = currentTargetKey
+                )
             }
 
             // Remote exists: Download to staging
             val expectedHash = remoteMetadata.sha256Hash
-            val downloadSuccess = adapter.downloadFile(remoteFileName, stagingPath)
-            if (!downloadSuccess) {
-                val err = "Failed to download remote database file"
-                val metadata = SyncMetadata(
-                    lastSyncedTimestamp = currentEpochMillis(),
-                    lastSyncStatus = "Error: Download",
-                    lastSyncError = err
-                )
-                saveSyncMetadata(metadata)
-                return SyncResult.Error(IllegalStateException(err), err)
-            }
-
-            // Ensure staging file is uncompressed SQLite database
-            if (FileUtils.isGzipFile(stagingPath)) {
-                val tempDecompressed = "$stagingPath.decompressed_${currentEpochMillis()}"
-                if (FileUtils.decompressGzip(stagingPath, tempDecompressed)) {
-                    FileUtils.moveFile(tempDecompressed, stagingPath)
-                } else {
-                    FileUtils.deleteFile(tempDecompressed)
-                }
-            }
-
-            // Check schema compatibility
-            val stagingDriver = driverFactory.createDriverForPath(stagingPath)
-            try {
-                val compat = checkSchemaCompatibility(stagingDriver)
-                when (compat) {
-                    is SchemaCompatibilityResult.LocalOlderThanRemote -> {
-                        val msg = "Remote database schema version (${compat.remoteVersion}) is newer than local application schema version (${compat.localVersion}). Please update HealthCoach to synchronize."
-                        val metadata = SyncMetadata(
-                            lastSyncedTimestamp = currentEpochMillis(),
-                            lastSyncStatus = "Error: Schema Mismatch",
-                            lastSyncError = msg
-                        )
-                        saveSyncMetadata(metadata)
-                        return SyncResult.Error(IncompatibleSchemaException(msg), msg)
-                    }
-                    is SchemaCompatibilityResult.LocalNewerThanRemote -> {
-                        // Migrate remote staging database forward
-                        Logger.i("Migrating remote database from version ${compat.remoteVersion} to ${compat.localVersion}")
-                        Database.Companion.Schema.migrate(stagingDriver, compat.remoteVersion, compat.localVersion)
-                        setDbVersion(stagingDriver, compat.localVersion)
-                    }
-                    is SchemaCompatibilityResult.Compatible -> {
-                        // Schema is compatible
-                    }
-                }
-            } finally {
-                // Driver will be managed or closed by SQLite
-            }
+            val stagingResult = downloadAndMigrateRemote(
+                adapter = adapter,
+                remoteFileName = remoteFileName,
+                stagingPath = stagingPath,
+                providerType = providerType,
+                expectedHash = expectedHash
+            )
+            if (stagingResult != null) return stagingResult
 
             currentCoroutineContext().ensureActive()
 
-            // 3. Prepare base cache for merge
-            val stagingDb = createDatabaseForPath(driverFactory, stagingPath)
-            var hasBaseCache = false
-            if (FileUtils.fileExists(compressedCachePath)) {
-                FileUtils.deleteFile(workingCachePath)
-                if (FileUtils.decompressGzip(compressedCachePath, workingCachePath)) {
-                    hasBaseCache = true
-                }
-            } else if (FileUtils.fileExists(workingCachePath)) {
-                hasBaseCache = true
-            }
-
-            var syncStats = SyncStats()
-
-            if (!hasBaseCache) {
-                // Fresh device / initial sync bootstrap without cache
-                Logger.i("Base cache absent for $providerType. Performing fresh sync / bootstrap.")
-                val isLocalEmpty = tableHandlers.all { !it.hasRecords(localDatabase) }
-
-                if (isLocalEmpty) {
-                    // Empty local DB: Copy all remote records to local
-                    Logger.i("Local database is empty. Bootstrapping from remote records.")
-                    tableHandlers.forEach { handler ->
-                        syncStats += handler.bootstrap(sourceDb = stagingDb, targetDb = localDatabase)
-                    }
-                } else {
-                    // Non-empty local and remote: Perform union merge (insert-only, LWW on ID match)
-                    tableHandlers.forEach { handler ->
-                        syncStats += handler.unionMerge(localDb = localDatabase, remoteDb = stagingDb)
-                    }
-                }
-            } else {
-                // 3-Way Snapshot Differential Merge
-                Logger.i("Base cache exists for $providerType. Performing 3-way differential merge across all registered tables.")
-                val baseDb = createDatabaseForPath(driverFactory, workingCachePath)
-                tableHandlers.forEach { handler ->
-                    syncStats += handler.threeWayMerge(baseDb = baseDb, localDb = localDatabase, remoteDb = stagingDb)
-                }
-            }
+            val syncStats = mergeStagingDatabase(
+                providerType = providerType,
+                stagingPath = stagingPath,
+                compressedCachePath = compressedCachePath,
+                workingCachePath = workingCachePath
+            )
 
             currentCoroutineContext().ensureActive()
 
@@ -389,17 +318,40 @@ class SyncEngine(
                 incrementalVacuum(stagingCompactDriver)
             } catch (e: Exception) {
                 Logger.w("Failed to vacuum staging database prior to upload: ${e.message}")
+            } finally {
+                closeSyncDriver(stagingCompactDriver, "staging compaction")
             }
 
             val uploadSuccess = adapter.uploadFile(stagingPath, remoteFileName, expectedHash)
             if (!uploadSuccess) {
+                val operationError = adapter.lastOperationError
+                if (adapter.lastUploadErrorIsSchemaMismatch) {
+                    val schemaError = operationError
+                        ?: "Remote storage rejected the upload because the database schemas are incompatible."
+                    val metadata = SyncMetadata(
+                        lastSyncedTimestamp = currentEpochMillis(),
+                        lastSyncStatus = "Error: Schema Mismatch",
+                        lastSyncError = schemaError,
+                        remoteSchemaVersion = adapter.lastRemoteSchemaVersion
+                    )
+                    saveSyncMetadata(metadata)
+                    return SyncResult.Error(IncompatibleSchemaException(schemaError), schemaError)
+                }
+                if (operationError != null) {
+                    val metadata = SyncMetadata(
+                        lastSyncedTimestamp = currentEpochMillis(),
+                        lastSyncStatus = "Error: Upload",
+                        lastSyncError = operationError
+                    )
+                    saveSyncMetadata(metadata)
+                    return SyncResult.Error(IllegalStateException(operationError), operationError)
+                }
                 Logger.w("Remote file was modified concurrently during sync merge.")
                 return SyncResult.ConflictResolved("Concurrent update detected; retrying merge", loadSyncMetadata())
             }
 
             // 5. Update persistent base cache (compressed) and configuration metadata
-            FileUtils.compressGzip(stagingPath, compressedCachePath)
-            FileUtils.writeUtf8String(metaPath, currentTargetKey)
+            storeBaseCache(stagingPath, providerType, currentTargetKey)
             val finalHash = FileUtils.calculateFileSha256(stagingPath)
             val msg = syncStats.toSummaryMessage()
             val metadata = SyncMetadata(
@@ -407,7 +359,8 @@ class SyncEngine(
                 lastSyncedTimestamp = currentEpochMillis(),
                 lastSyncStatus = "Success (${syncStats.uploaded} uploaded, ${syncStats.downloaded} downloaded)",
                 lastSyncError = null,
-                localSchemaVersion = Database.Companion.Schema.version
+                localSchemaVersion = Database.Companion.Schema.version,
+                remoteSchemaVersion = Database.Companion.Schema.version
             )
             saveSyncMetadata(metadata)
             Logger.i("Sync completed successfully for $providerType: $msg. Final hash: $finalHash")
@@ -427,9 +380,245 @@ class SyncEngine(
             saveSyncMetadata(metadata)
             return SyncResult.Error(e, msg)
         } finally {
-            // Clean up temporary uncompressed working database to save space
-            FileUtils.deleteFile(workingCachePath)
+            try {
+                adapter.close()
+            } catch (e: Exception) {
+                Logger.w("Failed to close $providerType storage adapter: ${e.message}")
+            } finally {
+                // Clean up temporary uncompressed working database to save space
+                FileUtils.deleteFile(workingCachePath)
+            }
         }
+    }
+
+    private suspend fun initialUpload(
+        adapter: RemoteStorageAdapter,
+        remoteFileName: String,
+        liveDbPath: String,
+        stagingPath: String,
+        providerType: SyncProviderType,
+        currentTargetKey: String
+    ): SyncResult {
+        Logger.i("Remote database does not exist. Performing initial upload of local database.")
+        FileUtils.copyFile(liveDbPath, stagingPath)
+        val stagingDriver = driverFactory.createDriverForPath(stagingPath)
+        try {
+            incrementalVacuum(stagingDriver)
+        } catch (e: Exception) {
+            Logger.w("Failed to vacuum staging database prior to initial upload: ${e.message}")
+        } finally {
+            stagingDriver.close()
+        }
+
+        if (!adapter.uploadFile(stagingPath, remoteFileName, null)) {
+            val error = adapter.lastOperationError ?: "Failed to upload local database to remote storage"
+            val metadata = SyncMetadata(
+                lastSyncedTimestamp = currentEpochMillis(),
+                lastSyncStatus = "Error: Upload",
+                lastSyncError = error
+            )
+            saveSyncMetadata(metadata)
+            return SyncResult.Error(IllegalStateException(error), error)
+        }
+
+        storeBaseCache(stagingPath, providerType, currentTargetKey)
+        val stats = SyncStats(
+            uploaded = tableHandlers.sumOf { it.selectRecordCount(localDatabase) },
+            downloaded = 0
+        )
+        val finalHash = FileUtils.calculateFileSha256(stagingPath)
+        val metadata = SyncMetadata(
+            lastSyncedHash = finalHash,
+            lastSyncedTimestamp = currentEpochMillis(),
+            lastSyncStatus = "Success (${stats.uploaded} uploaded, ${stats.downloaded} downloaded)",
+            lastSyncError = null,
+            localSchemaVersion = Database.Companion.Schema.version,
+            remoteSchemaVersion = Database.Companion.Schema.version
+        )
+        saveSyncMetadata(metadata)
+        return SyncResult.Success(stats.toSummaryMessage(), metadata, stats)
+    }
+
+    private suspend fun downloadAndMigrateRemote(
+        adapter: RemoteStorageAdapter,
+        remoteFileName: String,
+        stagingPath: String,
+        providerType: SyncProviderType,
+        expectedHash: String?
+    ): SyncResult? {
+        if (!adapter.downloadFile(remoteFileName, stagingPath)) {
+            val error = "Failed to download remote database file"
+            saveSyncMetadata(
+                SyncMetadata(
+                    lastSyncedTimestamp = currentEpochMillis(),
+                    lastSyncStatus = "Error: Download",
+                    lastSyncError = error
+                )
+            )
+            return SyncResult.Error(IllegalStateException(error), error)
+        }
+
+        if (FileUtils.isGzipFile(stagingPath)) {
+            val tempDecompressed = "$stagingPath.decompressed_${currentEpochMillis()}"
+            if (FileUtils.decompressGzip(stagingPath, tempDecompressed)) {
+                FileUtils.moveFile(tempDecompressed, stagingPath)
+            } else {
+                FileUtils.deleteFile(tempDecompressed)
+            }
+        }
+
+        val stagingDriver = driverFactory.createDriverForPath(stagingPath)
+        try {
+            when (val compatibility = checkSchemaCompatibility(stagingDriver)) {
+                is SchemaCompatibilityResult.LocalOlderThanRemote -> {
+                    val direction = if (providerType == SyncProviderType.PEER_TO_PEER) {
+                        "The server database schema is newer than this client (server schema ${compatibility.remoteVersion}, client schema ${compatibility.localVersion}). Upgrade the client to match the server."
+                    } else {
+                        "The remote database schema (${compatibility.remoteVersion}) is newer than this client (schema ${compatibility.localVersion}). Upgrade the client before syncing."
+                    }
+                    val message = "$direction See $SCHEMA_COMPATIBILITY_URL"
+                    saveSyncMetadata(
+                        SyncMetadata(
+                            lastSyncedTimestamp = currentEpochMillis(),
+                            lastSyncStatus = "Error: Schema Mismatch",
+                            lastSyncError = message,
+                            remoteSchemaVersion = compatibility.remoteVersion
+                        )
+                    )
+                    return SyncResult.Error(IncompatibleSchemaException(message), message)
+                }
+                is SchemaCompatibilityResult.LocalNewerThanRemote -> {
+                    if (providerType == SyncProviderType.PEER_TO_PEER) {
+                        val message = "The server database schema is older than this client (server schema ${compatibility.remoteVersion}, client schema ${compatibility.localVersion}). Upgrade the server to match the client. See $SCHEMA_COMPATIBILITY_URL"
+                        saveSyncMetadata(
+                            SyncMetadata(
+                                lastSyncedTimestamp = currentEpochMillis(),
+                                lastSyncStatus = "Error: Schema Mismatch",
+                                lastSyncError = message,
+                                remoteSchemaVersion = compatibility.remoteVersion
+                            )
+                        )
+                        return SyncResult.Error(IncompatibleSchemaException(message), message)
+                    }
+
+                    if (!adapter.createSchemaBackup(remoteFileName, compatibility.remoteVersion, expectedHash)) {
+                        val message = "Could not create a versioned backup of the remote schema ${compatibility.remoteVersion}; remote migration was stopped to protect the original database."
+                        saveSyncMetadata(
+                            SyncMetadata(
+                                lastSyncedTimestamp = currentEpochMillis(),
+                                lastSyncStatus = "Error: Backup",
+                                lastSyncError = message,
+                                remoteSchemaVersion = compatibility.remoteVersion
+                            )
+                        )
+                        return SyncResult.Error(IllegalStateException(message), message)
+                    }
+
+                    Logger.i("Migrating remote database from version ${compatibility.remoteVersion} to ${compatibility.localVersion} after creating a backup")
+                    Database.Companion.Schema.migrate(stagingDriver, compatibility.remoteVersion, compatibility.localVersion)
+                    setDbVersion(stagingDriver, compatibility.localVersion)
+                }
+                is SchemaCompatibilityResult.Compatible -> Unit
+            }
+        } finally {
+            stagingDriver.close()
+        }
+        return null
+    }
+
+    private fun mergeStagingDatabase(
+        providerType: SyncProviderType,
+        stagingPath: String,
+        compressedCachePath: String,
+        workingCachePath: String
+    ): SyncStats {
+        val stagingDriver = driverFactory.createDriverForPath(stagingPath)
+        var baseDriver: SqlDriver? = null
+        try {
+            val stagingDatabase = createDatabaseForDriver(stagingDriver, driverFactory, stagingPath)
+            val hasBaseCache = when {
+                FileUtils.fileExists(compressedCachePath) -> {
+                    FileUtils.deleteFile(workingCachePath)
+                    FileUtils.decompressGzip(compressedCachePath, workingCachePath)
+                }
+                else -> FileUtils.fileExists(workingCachePath)
+            }
+
+            var stats = SyncStats()
+            if (!hasBaseCache) {
+                Logger.i("Base cache absent for $providerType. Performing fresh sync / bootstrap.")
+                if (tableHandlers.all { !it.hasRecords(localDatabase) }) {
+                    Logger.i("Local database is empty. Bootstrapping from remote records.")
+                    tableHandlers.forEach { handler ->
+                        stats += handler.bootstrap(sourceDb = stagingDatabase, targetDb = localDatabase)
+                    }
+                } else {
+                    tableHandlers.forEach { handler ->
+                        stats += handler.unionMerge(localDb = localDatabase, remoteDb = stagingDatabase)
+                    }
+                }
+            } else {
+                Logger.i("Base cache exists for $providerType. Performing 3-way differential merge across all registered tables.")
+                val openedBaseDriver = driverFactory.createDriverForPath(workingCachePath)
+                baseDriver = openedBaseDriver
+                val baseDatabase = createDatabaseForDriver(openedBaseDriver, driverFactory, workingCachePath)
+                tableHandlers.forEach { handler ->
+                    stats += handler.threeWayMerge(baseDb = baseDatabase, localDb = localDatabase, remoteDb = stagingDatabase)
+                }
+            }
+            return stats
+        } finally {
+            baseDriver?.let { closeSyncDriver(it, "base-cache merge") }
+            closeSyncDriver(stagingDriver, "staging merge")
+        }
+    }
+
+    private fun closeSyncDriver(driver: SqlDriver, purpose: String) {
+        try {
+            driver.close()
+        } catch (e: Exception) {
+            Logger.w("Failed to close $purpose database driver: ${e.message}")
+        }
+    }
+
+    private fun storeBaseCache(
+        sourcePath: String,
+        providerType: SyncProviderType,
+        targetKey: String,
+        sourceIsCompressed: Boolean = false
+    ): Boolean {
+        val cachePath = getSyncedCachePath(providerType)
+        val workingCachePath = getSyncedWorkingCachePath(providerType)
+        val metaPath = getSyncedCacheMetaPath(providerType)
+        val tempCachePath = "$cachePath.tmp"
+        FileUtils.deleteFile(tempCachePath)
+
+        val stored = try {
+            val prepared = if (sourceIsCompressed) {
+                FileUtils.copyFile(sourcePath, tempCachePath)
+            } else {
+                FileUtils.compressGzip(sourcePath, tempCachePath)
+            }
+            prepared &&
+                FileUtils.fileExists(tempCachePath) &&
+                FileUtils.isGzipFile(tempCachePath) &&
+                FileUtils.moveFile(tempCachePath, cachePath) &&
+                FileUtils.isGzipFile(cachePath) &&
+                FileUtils.writeUtf8String(metaPath, targetKey)
+        } catch (e: Exception) {
+            Logger.w("Failed to store compressed sync baseline: ${e.message}")
+            false
+        } finally {
+            FileUtils.deleteFile(tempCachePath)
+        }
+
+        if (!stored) {
+            FileUtils.deleteFile(cachePath)
+            FileUtils.deleteFile(workingCachePath)
+            FileUtils.deleteFile(metaPath)
+            Logger.w("Could not store the sync baseline; the next sync will rebuild it.")
+        }
+        return stored
     }
 
     /**

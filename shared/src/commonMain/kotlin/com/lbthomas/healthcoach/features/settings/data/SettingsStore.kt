@@ -1,6 +1,8 @@
 package com.lbthomas.healthcoach.features.settings.data
 
 import com.lbthomas.healthcoach.core.getDefaultDeviceName
+import com.lbthomas.healthcoach.core.sync.SyncConfig
+import com.lbthomas.healthcoach.core.sync.SyncProviderType
 import com.lbthomas.healthcoach.core.sync.p2p.PeerClientRecord
 import com.lbthomas.healthcoach.core.utils.generateUuid
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,6 +13,9 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 open class SettingsStore(private val settingsFile: File) {
+    companion object {
+        private const val GOOGLE_DRIVE_VISIBLE_FOLDER_MIGRATION_VERSION = 1
+    }
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
@@ -29,11 +34,45 @@ open class SettingsStore(private val settingsFile: File) {
             }
         }.getOrDefault(SettingsData())
 
-        val ensured = ensureInstanceIdentity(loaded)
+        val ensured = ensureInstanceIdentity(migrateGoogleDriveVisibleFolderSettings(loaded))
         if (ensured != loaded) {
             saveSettings(ensured)
         }
         return ensured
+    }
+
+    private fun migrateGoogleDriveVisibleFolderSettings(settings: SettingsData): SettingsData {
+        val sync = settings.sync
+        if (sync.googleDriveVisibleFolderMigrationVersion >= GOOGLE_DRIVE_VISIBLE_FOLDER_MIGRATION_VERSION) {
+            return settings
+        }
+
+        val migratedSync = if (sync.syncProvider == SyncProviderType.GOOGLE_DRIVE) {
+            sync.copy(
+                googleAccessToken = "",
+                googleAccountEmail = "",
+                googleRefreshToken = "",
+                googleRefreshTokenExpiresAt = null,
+                googleTokenExpiresAt = null,
+                googleTokenStatus = "",
+                googleDriveFolderId = "",
+                googleDriveFolderName = SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME,
+                lastSyncError = null,
+                lastSyncFailed = false,
+                lastSyncHash = null,
+                lastLocalSchemaVersion = null,
+                lastRemoteSchemaVersion = null,
+                lastSyncStatus = "Never",
+                lastSyncTime = null,
+                syncEnabled = false,
+                googleDriveVisibleFolderMigrationVersion = GOOGLE_DRIVE_VISIBLE_FOLDER_MIGRATION_VERSION,
+                googleDriveMigrationNoticePending = true
+            )
+        } else {
+            sync.copy(googleDriveVisibleFolderMigrationVersion = GOOGLE_DRIVE_VISIBLE_FOLDER_MIGRATION_VERSION)
+        }
+
+        return settings.copy(sync = migratedSync)
     }
 
     private fun ensureInstanceIdentity(settings: SettingsData): SettingsData {

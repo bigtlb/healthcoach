@@ -8,6 +8,7 @@ import com.lbthomas.healthcoach.features.foodjournal.FoodJournalViewModel
 import com.lbthomas.healthcoach.features.foodjournal.data.DailyMealSummaryData
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemData
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodUnitData
+import com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData
 import com.lbthomas.healthcoach.features.foodjournal.data.MealTimeGroupData
 import com.lbthomas.healthcoach.features.profile.ProfileViewModel
 import com.lbthomas.healthcoach.features.profile.data.*
@@ -37,8 +38,7 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
             FoodUnitData("4", "Tablespoon", "tbsp", false, 0L),
             FoodUnitData("5", "Teaspoon", "tsp", false, 0L),
             FoodUnitData("6", "Each", "ea", false, 0L),
-            FoodUnitData("7", "Piece", "pc", false, 0L),
-            FoodUnitData("8", "Slice", "slice", false, 0L)
+            FoodUnitData("7", "Piece", "pc", false, 0L)
         )
         val sampleItems = listOf(
             FoodItemData("1", "Rolled Oats", "Quaker", null, "Old fashioned whole grain oats", "Cup", 0.5, 150.0, 0L),
@@ -53,7 +53,7 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
                 MealTimeGroupData(
                     mealTime = MealTime.BREAKFAST,
                     entries = listOf(
-                        com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData(
+                        MealEntryData(
                             id = "1",
                             date = LocalDate(2023, 1, 5),
                             mealTime = MealTime.BREAKFAST,
@@ -61,14 +61,16 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
                             foodName = "Rolled Oats",
                             foodDescription = "Old fashioned whole grain oats",
                             brand = "Quaker",
-                            unitName = "Cup",
-                            unitQuantity = 0.5,
-                            caloriesPerUnit = 150.0,
+                            portionLabelSnapshot = "Serving",
+                            portionQuantitySnapshot = 0.5,
+                            portionMeasureUnitIdSnapshot = "unit-cup",
+                            portionMeasureUnitNameSnapshot = "Cup",
+                            portionMeasureUnitAbbreviationSnapshot = "cup",
                             portionMultiplier = 1.5,
-                            totalCalories = 225.0,
-                            updatedAt = 0L
+                            updatedAt = 0L,
+                            totalCaloriesSnapshot = 225.0
                         ),
-                        com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData(
+                        MealEntryData(
                             id = "2",
                             date = LocalDate(2023, 1, 5),
                             mealTime = MealTime.BREAKFAST,
@@ -76,12 +78,11 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
                             foodName = "Banana",
                             foodDescription = "Medium fresh banana",
                             brand = null,
-                            unitName = "serving",
-                            unitQuantity = 1.0,
-                            caloriesPerUnit = 105.0,
+                            portionLabelSnapshot = "Serving",
+                            portionQuantitySnapshot = 1.0,
                             portionMultiplier = 1.0,
-                            totalCalories = 105.0,
-                            updatedAt = 0L
+                            updatedAt = 0L,
+                            totalCaloriesSnapshot = 105.0
                         )
                     ),
                     subtotalCalories = 330.0
@@ -89,7 +90,7 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
                 MealTimeGroupData(
                     mealTime = MealTime.LUNCH,
                     entries = listOf(
-                        com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData(
+                        MealEntryData(
                             id = "3",
                             date = LocalDate(2023, 1, 5),
                             mealTime = MealTime.LUNCH,
@@ -97,12 +98,14 @@ fun previewAppModuleWith(settings: SettingsData = SettingsData()) = module {
                             foodName = "Greek Yogurt Plain",
                             foodDescription = "Non-fat plain Greek yogurt",
                             brand = "Kirkland",
-                            unitName = "Cup",
-                            unitQuantity = 0.75,
-                            caloriesPerUnit = 100.0,
+                            portionLabelSnapshot = "Serving",
+                            portionQuantitySnapshot = 0.75,
+                            portionMeasureUnitIdSnapshot = "unit-cup",
+                            portionMeasureUnitNameSnapshot = "Cup",
+                            portionMeasureUnitAbbreviationSnapshot = "cup",
                             portionMultiplier = 1.0,
-                            totalCalories = 100.0,
-                            updatedAt = 0L
+                            updatedAt = 0L,
+                            totalCaloriesSnapshot = 100.0
                         )
                     ),
                     subtotalCalories = 100.0

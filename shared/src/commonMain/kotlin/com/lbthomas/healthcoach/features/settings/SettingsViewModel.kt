@@ -1,27 +1,51 @@
 package com.lbthomas.healthcoach.features.settings
 
 import app.cash.sqldelight.db.SqlDriver
+import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.database.createDatabaseForDriver
-import com.lbthomas.healthcoach.core.enums.*
+import com.lbthomas.healthcoach.core.database.importFoodCatalogSeed
+import com.lbthomas.healthcoach.core.database.notifyDatabaseQueriesChanged
+import com.lbthomas.healthcoach.core.enums.FontSizePreference
+import com.lbthomas.healthcoach.core.enums.GraphTimeFrame
+import com.lbthomas.healthcoach.core.enums.SelectedPage
 import com.lbthomas.healthcoach.core.enums.ShareImageType
+import com.lbthomas.healthcoach.core.enums.ThemeMode
+import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.logging.LoggingConfig
 import com.lbthomas.healthcoach.core.sync.StorageAdapterFactory
 import com.lbthomas.healthcoach.core.sync.SyncConfig
 import com.lbthomas.healthcoach.core.sync.SyncEngine
 import com.lbthomas.healthcoach.core.sync.SyncProviderType
-import com.lbthomas.healthcoach.core.sync.p2p.*
-import com.lbthomas.healthcoach.core.theme.AppTheme
+import com.lbthomas.healthcoach.core.sync.adapters.GoogleDriveFolderInfo
+import com.lbthomas.healthcoach.core.sync.adapters.GoogleDriveStorageAdapter
+import com.lbthomas.healthcoach.core.sync.auth.GoogleDriveFolderSelection
+import com.lbthomas.healthcoach.core.sync.auth.GoogleOAuthManager
+import com.lbthomas.healthcoach.core.sync.p2p.DiscoveredPeer
+import com.lbthomas.healthcoach.core.sync.p2p.PairInitRequest
+import com.lbthomas.healthcoach.core.sync.p2p.PairRequest
+import com.lbthomas.healthcoach.core.sync.p2p.PairResponse
+import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryAdvertiser
+import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryBrowser
+import com.lbthomas.healthcoach.core.sync.p2p.PeerServerManager
+import com.lbthomas.healthcoach.core.sync.p2p.PeerServerStatus
+import com.lbthomas.healthcoach.core.sync.p2p.PeerStatusResponse
 import com.lbthomas.healthcoach.features.foodjournal.data.DefaultFoodData
 import com.lbthomas.healthcoach.features.settings.data.SettingsData
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.engine.cio.*
-import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.request.*
-import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +90,7 @@ class SettingsViewModel {
         this.syncEngine = syncEngine
         this.driverFactory = driverFactory
         this.sqlDriver = sqlDriver
+        clearGoogleDriveCacheAfterSettingsMigration()
         setupDynamicPeerObservation()
     }
 
@@ -86,7 +111,14 @@ class SettingsViewModel {
         this.syncEngine = syncEngine
         this.driverFactory = driverFactory
         this.sqlDriver = sqlDriver
+        clearGoogleDriveCacheAfterSettingsMigration()
         setupDynamicPeerObservation()
+    }
+
+    private fun clearGoogleDriveCacheAfterSettingsMigration() {
+        if (settings.value.sync.googleDriveMigrationNoticePending) {
+            syncEngine?.clearLocalSyncCache(SyncProviderType.GOOGLE_DRIVE)
+        }
     }
 
     private fun setupDynamicPeerObservation() {
@@ -178,6 +210,10 @@ class SettingsViewModel {
 
     fun setSplitterPosition(position: Float) {
         updateSettings { it.copy(ui = it.ui.copy(splitterPosition = position)) }
+    }
+
+    fun setDailyNutritionExpanded(expanded: Boolean) {
+        updateSettings { it.copy(ui = it.ui.copy(dailyNutritionExpanded = expanded)) }
     }
 
     fun setShowWeightInGraph(show: Boolean) {
@@ -297,18 +333,22 @@ class SettingsViewModel {
         refreshTokenExpiresAt: Long? = null
     ) {
         val prevEmail = settings.value.sync.googleAccountEmail
-        if (prevEmail.isNotBlank() && prevEmail != email) {
+        val sessionEmail = email.ifBlank { prevEmail }
+        val accountChanged = prevEmail.isNotBlank() && sessionEmail.isNotBlank() && prevEmail != sessionEmail
+        if (accountChanged) {
             syncEngine?.clearLocalSyncCache(SyncProviderType.GOOGLE_DRIVE)
         }
         updateSettings {
             it.copy(
                 sync = it.sync.copy(
-                    googleAccountEmail = email,
+                    googleAccountEmail = sessionEmail,
                     googleAccessToken = accessToken,
-                    googleRefreshToken = if (refreshToken.isNotBlank()) refreshToken else it.sync.googleRefreshToken,
+                    googleRefreshToken = refreshToken,
                     googleTokenStatus = tokenStatus,
                     googleTokenExpiresAt = expiresAt,
-                    googleRefreshTokenExpiresAt = if (refreshToken.isNotBlank()) refreshTokenExpiresAt else it.sync.googleRefreshTokenExpiresAt
+                    googleRefreshTokenExpiresAt = if (refreshToken.isNotBlank()) refreshTokenExpiresAt else null,
+                    googleDriveFolderId = if (accountChanged) "" else it.sync.googleDriveFolderId,
+                    googleDriveFolderName = if (accountChanged) SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME else it.sync.googleDriveFolderName
                 )
             )
         }
@@ -327,6 +367,12 @@ class SettingsViewModel {
                     googleRefreshTokenExpiresAt = null
                 )
             )
+        }
+    }
+
+    fun dismissGoogleDriveMigrationNotice() {
+        updateSettings {
+            it.copy(sync = it.sync.copy(googleDriveMigrationNoticePending = false))
         }
     }
 
@@ -352,6 +398,39 @@ class SettingsViewModel {
             syncEngine?.clearLocalSyncCache(SyncProviderType.GOOGLE_DRIVE)
         }
         updateSettings { it.copy(sync = it.sync.copy(googleAccountEmail = email)) }
+    }
+
+    fun setGoogleDriveFolder(folder: GoogleDriveFolderInfo) {
+        val current = settings.value.sync
+        if (current.googleDriveFolderId != folder.id || current.googleDriveFolderName != folder.name) {
+            syncEngine?.clearLocalSyncCache(SyncProviderType.GOOGLE_DRIVE)
+        }
+        updateSettings {
+            it.copy(
+                sync = it.sync.copy(
+                    googleDriveFolderId = folder.id,
+                    googleDriveFolderName = folder.name.ifBlank { SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME }
+                )
+            )
+        }
+    }
+
+    suspend fun selectGoogleDriveFolder(): Result<GoogleDriveFolderSelection> =
+        GoogleOAuthManager.selectDriveFolder()
+
+    suspend fun createOrUseDefaultGoogleDriveFolder(): Result<GoogleDriveFolderInfo> {
+        val sync = settings.value.sync
+        if (sync.googleAccessToken.isBlank()) {
+            return Result.failure(IllegalStateException("Authorize Google Drive before creating its sync folder."))
+        }
+        val adapter = GoogleDriveStorageAdapter(
+            clientId = GoogleOAuthManager.getResolvedClientId(),
+            accountEmail = sync.googleAccountEmail,
+            accessToken = sync.googleAccessToken,
+            refreshToken = sync.googleRefreshToken,
+            googleDriveFolderName = SyncConfig.DEFAULT_GOOGLE_DRIVE_FOLDER_NAME
+        )
+        return adapter.ensureVisibleFolder()
     }
 
     fun setAutoSyncOnClose(enabled: Boolean) {
@@ -667,6 +746,33 @@ class SettingsViewModel {
         }
     }
 
+    suspend fun reapplyBundledFoodCatalog(): Result<Unit> {
+        val factory = driverFactory
+            ?: return Result.failure(IllegalStateException("The database driver is not available."))
+        val targetDriver = sqlDriver
+            ?: return Result.failure(IllegalStateException("The database connection is not available."))
+
+        return try {
+            withContext(Dispatchers.IO) {
+                val seedDriver = factory.createFoodCatalogSeedDriver(factory.getFoodCatalogSeedDatabasePath())
+                try {
+                    importFoodCatalogSeed(
+                        database = Database(targetDriver),
+                        driver = targetDriver,
+                        seedDriver = seedDriver,
+                        force = true
+                    )
+                    targetDriver.notifyDatabaseQueriesChanged()
+                } finally {
+                    seedDriver.close()
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     /**
      * Resets local database by clearing metric entries, resetting sync cache/metadata,
      * and resetting user settings to defaults.
@@ -684,21 +790,27 @@ class SettingsViewModel {
                         driver.execute(null, "DELETE FROM bloodPressureEntry", 0, null)
                         driver.execute(null, "DELETE FROM mealEntry", 0, null)
                         if (resetFoodDefinitions) {
+                            driver.execute(null, "DELETE FROM foodNutrient", 0, null)
+                            driver.execute(null, "DELETE FROM foodCode", 0, null)
+                            driver.execute(null, "DELETE FROM foodCodeConflict", 0, null)
+                            driver.execute(null, "DELETE FROM foodPortion WHERE basisPortionId IS NOT NULL", 0, null)
+                            driver.execute(null, "DELETE FROM foodPortion", 0, null)
                             driver.execute(null, "DELETE FROM foodItem", 0, null)
                             driver.execute(null, "DELETE FROM foodUnit", 0, null)
+                            driver.execute(null, "DELETE FROM foodCatalogSeedMetadata", 0, null)
                         }
                         driver.execute(null, "DELETE FROM profileSetting", 0, null)
 
-                        val db = createDatabaseForDriver(driver)
+                        val db = createDatabaseForDriver(driver, driverFactory)
                         DefaultFoodData.ensureDefaultFoodData(db)
-                        driver.notifyListeners("weightEntry", "bloodPressureEntry", "foodUnit", "foodItem", "mealEntry", "profileSetting")
+                        driver.notifyDatabaseQueriesChanged()
                     } finally {
                         try { driver.close() } catch (_: Exception) {}
                     }
                 }
             }
 
-            sqlDriver?.notifyListeners("weightEntry", "bloodPressureEntry", "foodUnit", "foodItem", "mealEntry", "profileSetting")
+            sqlDriver?.notifyDatabaseQueriesChanged()
 
             // Clear local sync staging and cache files
             syncEngine?.clearLocalSyncCache()
@@ -736,25 +848,20 @@ class SettingsViewModel {
         )
         val adapter = StorageAdapterFactory.createAdapter(baseConfig)
 
-        return if (syncEngine != null) {
-            syncEngine.resetRemoteDestination(adapter)
-        } else {
-            val deleteSuccess = adapter.deleteFile()
-            if (deleteSuccess) Result.success(Unit) else Result.failure(Exception("Failed to delete remote destination file"))
+        return try {
+            if (syncEngine != null) {
+                syncEngine.resetRemoteDestination(adapter)
+            } else {
+                val deleteSuccess = adapter.deleteFile()
+                if (deleteSuccess) Result.success(Unit) else Result.failure(Exception("Failed to delete remote destination file"))
+            }
+        } finally {
+            try {
+                adapter.close()
+            } catch (e: Exception) {
+                LoggingConfig.clientLogger.w("Failed to close sync adapter after remote reset: ${e.message}")
+            }
         }
     }
 
-    /**
-     * Checks if an existing backup file is present in Google Drive appDataFolder.
-     */
-    suspend fun checkGoogleDriveExistingFile(): Boolean {
-        val googleConfig = settings.value.toSyncConfig().copy(providerType = SyncProviderType.GOOGLE_DRIVE)
-        val adapter = StorageAdapterFactory.createAdapter(googleConfig)
-        return try {
-            adapter.fileExists()
-        } catch (e: Exception) {
-            LoggingConfig.clientLogger.w("Failed to check Google Drive existing file: ${e.message}")
-            false
-        }
-    }
 }

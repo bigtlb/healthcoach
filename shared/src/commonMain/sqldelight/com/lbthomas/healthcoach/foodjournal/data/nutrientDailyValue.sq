@@ -1,0 +1,22 @@
+CREATE TABLE nutrientDailyValue (
+    id TEXT PRIMARY KEY NOT NULL,
+    nutrientTypeId TEXT NOT NULL REFERENCES nutrientType(id),
+    referenceValue REAL NOT NULL CHECK (referenceValue > 0),
+    nutrientUnitId TEXT NOT NULL REFERENCES nutrientUnit(id),
+    standardVersion TEXT NOT NULL,
+    UNIQUE (nutrientTypeId, standardVersion)
+);
+
+insert:
+INSERT INTO nutrientDailyValue (id, nutrientTypeId, referenceValue, nutrientUnitId, standardVersion)
+VALUES (?, ?, ?, ?, ?);
+
+selectAll:
+SELECT *
+FROM nutrientDailyValue
+ORDER BY nutrientTypeId ASC;
+
+selectByNutrientTypeId:
+SELECT *
+FROM nutrientDailyValue
+WHERE nutrientTypeId = ?;

@@ -4,10 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.utils.toTitleCase
-import com.lbthomas.healthcoach.features.profile.data.*
+import com.lbthomas.healthcoach.features.profile.data.ActivityLevel
+import com.lbthomas.healthcoach.features.profile.data.Gender
+import com.lbthomas.healthcoach.features.profile.data.MetabolicCalculator
+import com.lbthomas.healthcoach.features.profile.data.MetabolicProfile
+import com.lbthomas.healthcoach.features.profile.data.PaceSafetyInfo
+import com.lbthomas.healthcoach.features.profile.data.ProfileRepository
+import com.lbthomas.healthcoach.features.profile.data.UserProfileData
+import com.lbthomas.healthcoach.features.profile.data.WeightGoalProjection
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
-import kotlinx.coroutines.flow.*
-import kotlin.math.abs
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlin.math.roundToInt
 
 enum class GoalInputMode(val displayName: String) {

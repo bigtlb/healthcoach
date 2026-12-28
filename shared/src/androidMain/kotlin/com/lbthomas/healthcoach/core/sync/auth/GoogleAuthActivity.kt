@@ -7,6 +7,8 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import co.touchlab.kermit.Logger
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationRequest.ResourceParameter
+import com.google.android.gms.auth.api.identity.AuthorizationRequest.Prompt
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
@@ -20,6 +22,16 @@ import kotlinx.coroutines.withContext
  * Transparent activity handling Google Identity Services AuthorizationClient interactive consent flows.
  */
 class GoogleAuthActivity : ComponentActivity() {
+    private val isFolderSelection: Boolean
+        get() = intent.getBooleanExtra(EXTRA_PICK_DRIVE_FOLDER, false)
+
+    private fun completeFailure(error: Throwable) {
+        if (isFolderSelection) {
+            GoogleOAuthManager.completeFolderPickIfPending(Result.failure(error))
+        } else {
+            GoogleOAuthManager.completeAuthIfPending(Result.failure(error))
+        }
+    }
 
     private val authLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -29,7 +41,7 @@ class GoogleAuthActivity : ComponentActivity() {
         } else {
             val ex = Exception("Google authorization consent was cancelled or denied (result code: ${result.resultCode})")
             Logger.w("GoogleAuthActivity: Authorization cancelled or returned non-OK: ${result.resultCode}")
-            GoogleOAuthManager.completeAuth(Result.failure(ex))
+            completeFailure(ex)
             finish()
         }
     }
@@ -37,15 +49,25 @@ class GoogleAuthActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val requestedScopes = listOf(
-            Scope("https://www.googleapis.com/auth/drive.appdata"),
-            Scope("https://www.googleapis.com/auth/userinfo.email"),
-            Scope("openid")
-        )
+        val requestedScopes = if (isFolderSelection) {
+            listOf(Scope("https://www.googleapis.com/auth/drive.file"))
+        } else {
+            listOf(
+                Scope("https://www.googleapis.com/auth/drive.file"),
+                Scope("https://www.googleapis.com/auth/userinfo.email"),
+                Scope("openid")
+            )
+        }
 
-        val authRequest = AuthorizationRequest.builder()
-            .setRequestedScopes(requestedScopes)
-            .build()
+        val authRequestBuilder = AuthorizationRequest.builder().setRequestedScopes(requestedScopes)
+        if (isFolderSelection) {
+            authRequestBuilder
+                .setOptOutIncludingGrantedScopes(true)
+                .setPrompt(Prompt.CONSENT)
+                .addResourceParameter(ResourceParameter.PICKER_OAUTH_TRIGGER, "true")
+                .addResourceParameter(ResourceParameter.PICKER_ALLOW_FOLDER_SELECTION, "true")
+        }
+        val authRequest = authRequestBuilder.build()
 
         val authorizationClient = Identity.getAuthorizationClient(this)
 
@@ -59,7 +81,7 @@ class GoogleAuthActivity : ComponentActivity() {
                     } else {
                         val ex = IllegalStateException("Authorization resolution required but pendingIntent is null")
                         Logger.e("GoogleAuthActivity: $ex")
-                        GoogleOAuthManager.completeAuth(Result.failure(ex))
+                        completeFailure(ex)
                         finish()
                     }
                 } else {
@@ -68,7 +90,7 @@ class GoogleAuthActivity : ComponentActivity() {
             }
             .addOnFailureListener { e ->
                 Logger.e("GoogleAuthActivity: AuthorizationClient.authorize failed: ${e.message}", e)
-                GoogleOAuthManager.completeAuth(Result.failure(e))
+                completeFailure(e)
                 finish()
             }
     }
@@ -79,11 +101,11 @@ class GoogleAuthActivity : ComponentActivity() {
             processAuthorizationResult(authorizationResult)
         } catch (e: ApiException) {
             Logger.e("GoogleAuthActivity: Authorization result API exception (status code ${e.statusCode}): ${e.message}", e)
-            GoogleOAuthManager.completeAuth(Result.failure(e))
+            completeFailure(e)
             finish()
         } catch (e: Exception) {
             Logger.e("GoogleAuthActivity: Failed to process authorization result", e)
-            GoogleOAuthManager.completeAuth(Result.failure(e))
+            completeFailure(e)
             finish()
         }
     }
@@ -93,7 +115,7 @@ class GoogleAuthActivity : ComponentActivity() {
         if (accessToken.isNullOrBlank()) {
             val ex = IllegalStateException("Authorization succeeded but access token is blank")
             Logger.e("GoogleAuthActivity: $ex")
-            GoogleOAuthManager.completeAuth(Result.failure(ex))
+            completeFailure(ex)
             finish()
             return
         }
@@ -101,21 +123,42 @@ class GoogleAuthActivity : ComponentActivity() {
         Logger.i("GoogleAuthActivity: Successfully acquired OAuth access token via Identity Services")
         CoroutineScope(Dispatchers.IO).launch {
             val validation = GoogleOAuthManager.validateToken(accessToken, "", "")
-            val email = validation.getOrNull()?.email ?: ""
-            val expiresIn = validation.getOrNull()?.expiresInSeconds ?: 3600L
+            val tokenInfo = validation.getOrNull()
+            val requiredScopes = setOf("https://www.googleapis.com/auth/drive.file")
 
             withContext(Dispatchers.Main) {
-                GoogleOAuthManager.completeAuth(
-                    Result.success(
-                        GoogleAuthSession(
-                            accessToken = accessToken,
-                            refreshToken = "",
-                            email = email,
-                            expiresInSeconds = expiresIn
+                if (tokenInfo?.isValid != true || !tokenInfo.scopes.containsAll(requiredScopes)) {
+                    val missingScopeMessage = "Google Drive authorization is missing required permissions. Please authorize again and grant Drive file access."
+                    completeFailure(IllegalStateException(missingScopeMessage))
+                    finish()
+                    return@withContext
+                }
+                if (isFolderSelection) {
+                    val folderId = authorizationResult.tokenResponseParams
+                        ?.getString("picked_file_ids")
+                        ?.split(',')
+                        ?.firstOrNull()
+                        .orEmpty()
+                    if (folderId.isBlank()) {
+                        completeFailure(IllegalStateException("Google Drive did not return a selected folder. Please choose a folder and try again."))
+                        finish()
+                        return@withContext
+                    }
+                    GoogleOAuthManager.completeFolderPickFromActivity(accessToken, folderId)
+                    finish()
+                } else {
+                    GoogleOAuthManager.completeAuth(
+                        Result.success(
+                            GoogleAuthSession(
+                                accessToken = accessToken,
+                                refreshToken = "",
+                                email = tokenInfo.email ?: "",
+                                expiresInSeconds = tokenInfo.expiresInSeconds ?: 3600L
+                            )
                         )
                     )
-                )
-                finish()
+                    finish()
+                }
             }
         }
     }
@@ -123,9 +166,11 @@ class GoogleAuthActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) {
-            GoogleOAuthManager.completeAuthIfPending(
-                Result.failure(Exception("Google authorization flow finished without completing authorization"))
-            )
+            completeFailure(Exception("Google authorization flow finished without completing authorization"))
         }
+    }
+
+    companion object {
+        const val EXTRA_PICK_DRIVE_FOLDER = "pickGoogleDriveFolder"
     }
 }

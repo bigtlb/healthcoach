@@ -4,11 +4,10 @@ import android.content.Context
 import co.touchlab.kermit.LogcatWriter
 import co.touchlab.kermit.Logger
 import com.lbthomas.healthcoach.core.database.DriverFactory
-import com.lbthomas.healthcoach.core.logging.LoggingConfig
 import com.lbthomas.healthcoach.core.sync.FileUtils
+import com.lbthomas.healthcoach.core.sync.auth.GoogleOAuthManager
 import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryAdvertiser
 import com.lbthomas.healthcoach.core.sync.p2p.PeerDiscoveryBrowser
-import com.lbthomas.healthcoach.core.sync.auth.GoogleOAuthManager
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.KoinApplication
 import org.koin.core.module.Module

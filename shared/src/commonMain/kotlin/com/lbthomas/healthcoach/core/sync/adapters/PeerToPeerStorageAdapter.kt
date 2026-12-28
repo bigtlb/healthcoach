@@ -25,6 +25,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import java.io.File
 import java.io.FileOutputStream
 
@@ -50,6 +54,13 @@ class PeerToPeerStorageAdapter(
 
     override val providerType: SyncProviderType = SyncProviderType.PEER_TO_PEER
 
+    override var lastOperationError: String? = null
+        private set
+    override var lastUploadErrorIsSchemaMismatch: Boolean = false
+        private set
+    override var lastRemoteSchemaVersion: Long? = null
+        private set
+
     private var activeToken: String = serverToken
 
     private val _authState = MutableStateFlow<AuthState>(
@@ -66,7 +77,7 @@ class PeerToPeerStorageAdapter(
     override val securityNotice: String =
         "HealthCoach connects directly to a peer server on your local Wi-Fi network. Database transfers are streamed point-to-point without cloud intermediaries."
 
-    private val client: HttpClient by lazy {
+    private val clientDelegate = lazy {
         httpClient ?: HttpClient(CIO) {
             install(ContentNegotiation) {
                 json(Json {
@@ -75,6 +86,14 @@ class PeerToPeerStorageAdapter(
                     prettyPrint = false
                 })
             }
+        }
+    }
+    private val client: HttpClient
+        get() = clientDelegate.value
+
+    override fun close() {
+        if (httpClient == null && clientDelegate.isInitialized()) {
+            clientDelegate.value.close()
         }
     }
 
@@ -290,6 +309,9 @@ class PeerToPeerStorageAdapter(
         fileName: String,
         expectedHash: String?
     ): Boolean {
+        lastOperationError = null
+        lastUploadErrorIsSchemaMismatch = false
+        lastRemoteSchemaVersion = null
         val token = activeToken
         if (token.isBlank()) {
             LoggingConfig.clientLogger.w("Cannot upload database: client is unauthenticated")
@@ -322,7 +344,19 @@ class PeerToPeerStorageAdapter(
                         true
                     }
                     HttpStatusCode.Conflict -> {
-                        LoggingConfig.clientLogger.w("Upload rejected by peer server due to concurrent modification (HTTP 409 Conflict)")
+                        val responseText = response.bodyAsText()
+                        val responseJson = runCatching { Json.parseToJsonElement(responseText).jsonObject }.getOrNull()
+                        val errorCode = responseJson?.get("error")?.jsonPrimitive?.contentOrNull
+                        if (errorCode == "SCHEMA_MISMATCH") {
+                            lastUploadErrorIsSchemaMismatch = true
+                            lastOperationError = responseJson["message"]?.jsonPrimitive?.contentOrNull
+                                ?: "Peer server rejected an upload with incompatible database schemas."
+                            lastRemoteSchemaVersion = responseJson["serverSchemaVersion"]
+                                ?.jsonPrimitive?.longOrNull
+                            LoggingConfig.clientLogger.e(lastOperationError!!)
+                        } else {
+                            LoggingConfig.clientLogger.w("Upload rejected by peer server due to concurrent modification (HTTP 409 Conflict)")
+                        }
                         false
                     }
                     else -> {

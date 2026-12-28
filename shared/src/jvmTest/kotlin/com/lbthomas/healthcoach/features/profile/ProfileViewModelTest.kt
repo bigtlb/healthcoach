@@ -3,17 +3,25 @@ package com.lbthomas.healthcoach.features.profile
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.enums.WeightUnit
-import com.lbthomas.healthcoach.features.profile.data.*
-import com.lbthomas.healthcoach.features.settings.data.SettingsData
+import com.lbthomas.healthcoach.features.profile.data.ActivityLevel
+import com.lbthomas.healthcoach.features.profile.data.Gender
+import com.lbthomas.healthcoach.features.profile.data.PaceSafetyLevel
+import com.lbthomas.healthcoach.features.profile.data.ProfileRepository
+import com.lbthomas.healthcoach.features.profile.data.UserProfileData
+import com.lbthomas.healthcoach.features.profile.data.WeightGoalProjection
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import com.lbthomas.healthcoach.features.settings.data.WeightSettings
 import com.lbthomas.healthcoach.features.weight.data.WeightRepository
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import java.io.File
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProfileViewModelTest {
 

@@ -82,6 +82,24 @@ class LocalFolderAdapter(
         return FileUtils.copyFile(sourcePath, destinationPath)
     }
 
+    override suspend fun createSchemaBackup(
+        fileName: String,
+        schemaVersion: Long,
+        expectedHash: String?
+    ): Boolean {
+        if (targetDirectory.isBlank()) return false
+        val sourcePath = listOf(fileName, "$fileName.gz")
+            .map { FileUtils.joinPath(targetDirectory, it) }
+            .firstOrNull(FileUtils::fileExists)
+            ?: return false
+        val sourceHash = FileUtils.calculateFileSha256(sourcePath) ?: return false
+        if (!expectedHash.isNullOrBlank() && sourceHash != expectedHash) return false
+
+        val backupPath = "$sourcePath.schema-$schemaVersion.backup-${generateUuid()}"
+        return FileUtils.copyFile(sourcePath, backupPath) &&
+            FileUtils.calculateFileSha256(backupPath) == sourceHash
+    }
+
     override suspend fun uploadFile(
         sourcePath: String,
         fileName: String,

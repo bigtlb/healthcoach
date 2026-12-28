@@ -1,33 +1,46 @@
 package com.lbthomas.healthcoach.core.sync.p2p
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.database.createDatabaseForDriver
+import com.lbthomas.healthcoach.core.database.createJdbcSqliteDriver
+import com.lbthomas.healthcoach.core.database.setDbVersion
 import com.lbthomas.healthcoach.core.sync.FileUtils
-import com.lbthomas.healthcoach.core.sync.SyncConfig
 import com.lbthomas.healthcoach.core.sync.SyncProviderType
+import com.lbthomas.healthcoach.core.sync.adapters.PeerToPeerStorageAdapter
 import com.lbthomas.healthcoach.features.settings.SettingsViewModel
-import com.lbthomas.healthcoach.features.settings.data.PeerSyncSettings
-import com.lbthomas.healthcoach.features.settings.data.SettingsData
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
-import com.lbthomas.healthcoach.features.settings.data.SyncSettings
 import com.lbthomas.healthcoach.features.sync.SyncNotificationManager
-import io.ktor.client.*
-import io.ktor.client.call.*
-import io.ktor.client.engine.cio.*
-import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.request.*
-import io.ktor.client.statement.*
-import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsBytes
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.nio.file.Files
-import kotlin.test.*
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class PeerServerManagerTest {
@@ -48,8 +61,8 @@ class PeerServerManagerTest {
         settingsStore = SettingsStore(settingsFile)
 
         testDriverFactory = object : DriverFactory() {
-            override fun createDriver() = JdbcSqliteDriver("jdbc:sqlite:${dbDir.absolutePath}/healthcoach.db")
-            override fun createDriverForPath(dbFilePath: String) = JdbcSqliteDriver("jdbc:sqlite:$dbFilePath")
+            override fun createDriver() = createJdbcSqliteDriver("jdbc:sqlite:${dbDir.absolutePath}/healthcoach.db")
+            override fun createDriverForPath(dbFilePath: String) = createJdbcSqliteDriver("jdbc:sqlite:$dbFilePath")
             override fun getDatabaseDirectory() = dbDir.absolutePath
             override fun getDatabaseFilePath() = "${dbDir.absolutePath}/healthcoach.db"
         }
@@ -259,6 +272,46 @@ class PeerServerManagerTest {
                 weight = 180.0,
                 updated_at = 2000L
             )
+            clientDriver.close()
+
+            val mismatchedDbFile = File(tempDir, "client_mismatched_schema.db")
+            val mismatchedDriver = testDriverFactory.createDriverForPath(mismatchedDbFile.absolutePath)
+            createDatabaseForDriver(mismatchedDriver)
+            setDbVersion(mismatchedDriver, Database.Companion.Schema.version - 1L)
+            mismatchedDriver.close()
+
+            val schemaMismatchUpload = httpClient.post("http://127.0.0.1:$port/api/v1/sync/db/upload") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                header("X-Expected-Hash", currentServerHash)
+                contentType(ContentType.Application.OctetStream)
+                setBody(mismatchedDbFile.readBytes())
+            }
+            assertEquals(HttpStatusCode.Conflict, schemaMismatchUpload.status)
+            val mismatchBody = schemaMismatchUpload.bodyAsText()
+            assertTrue(mismatchBody.contains("SCHEMA_MISMATCH"))
+            assertTrue(mismatchBody.contains("\"serverSchemaVersion\":${Database.Companion.Schema.version}"))
+            assertTrue(mismatchBody.contains("\"uploadedSchemaVersion\":${Database.Companion.Schema.version - 1L}"))
+            assertTrue(mismatchBody.contains("(${Database.Companion.Schema.version})"))
+            assertTrue(mismatchBody.contains("(${Database.Companion.Schema.version - 1L})"))
+            assertTrue(mismatchBody.contains("Upgrade the client"))
+            assertTrue(mismatchBody.contains("https://bigtlb.github.io/healthcoach/database-schema-compatibility.html"))
+            assertTrue(
+                currentServerHash == FileUtils.calculateFileSha256(testDriverFactory.getDatabaseFilePath()),
+                "Schema mismatch must not replace the live server database"
+            )
+            assertFalse(resetCallbackInvoked, "Mismatched upload must not reset the server database")
+
+            val adapter = PeerToPeerStorageAdapter(
+                serverHost = "127.0.0.1",
+                serverPort = port,
+                serverToken = token,
+                clientInstanceId = "client-3",
+                clientDeviceName = "Client C"
+            )
+            assertFalse(adapter.uploadFile(mismatchedDbFile.absolutePath, "healthcoach.db", currentServerHash))
+            assertTrue(adapter.lastOperationError?.contains("server schema") == true)
+            assertTrue(adapter.lastOperationError?.contains("Upgrade the client") == true)
+            assertEquals(Database.Companion.Schema.version, adapter.lastRemoteSchemaVersion)
 
             // 1. Conflict test: Upload with mismatched expected hash -> 409 Conflict
             val conflictUpload = httpClient.post("http://127.0.0.1:$port/api/v1/sync/db/upload") {

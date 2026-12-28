@@ -1,6 +1,8 @@
 package com.lbthomas.healthcoach.core.sync.p2p
 
+import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.DriverFactory
+import com.lbthomas.healthcoach.core.database.getDbVersion
 import com.lbthomas.healthcoach.core.logging.LoggingConfig
 import com.lbthomas.healthcoach.core.sync.FileUtils
 import com.lbthomas.healthcoach.core.sync.SyncConfig
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
@@ -42,6 +45,14 @@ data class PeerClientSession(
     val ipAddress: String,
     val pairedAtTimestamp: Long,
     val authToken: String = ""
+)
+
+@Serializable
+private data class PeerSchemaMismatchResponse(
+    val error: String,
+    val serverSchemaVersion: Long,
+    val uploadedSchemaVersion: Long,
+    val message: String
 )
 
 /**
@@ -507,8 +518,46 @@ class PeerServerManager(
                         return@post
                     }
 
-                    // Atomic swap of the database file
                     val targetFile = File(dbPath)
+                    val uploadedSchemaVersion = readDatabaseSchemaVersion(stagingFile)
+                    if (uploadedSchemaVersion == null) {
+                        stagingFile.delete()
+                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Could not read uploaded database schema version"))
+                        return@post
+                    }
+                    val serverSchemaVersion = if (targetFile.exists()) {
+                        readDatabaseSchemaVersion(targetFile)
+                    } else {
+                        Database.Companion.Schema.version
+                    }
+                    if (serverSchemaVersion == null) {
+                        stagingFile.delete()
+                        call.respond(HttpStatusCode.InternalServerError, mapOf("error" to "Could not read server database schema version"))
+                        return@post
+                    }
+                    if (uploadedSchemaVersion != serverSchemaVersion) {
+                        stagingFile.delete()
+                        val message = if (serverSchemaVersion < uploadedSchemaVersion) {
+                            "The server schema ($serverSchemaVersion) is older than the uploaded client schema ($uploadedSchemaVersion). Upgrade the server to match the client."
+                        } else {
+                            "The uploaded client schema ($uploadedSchemaVersion) is older than the server schema ($serverSchemaVersion). Upgrade the client to match the server."
+                        }
+                        LoggingConfig.serverLogger.w(
+                            "Rejected schema-mismatched upload from '${session.clientName}' (server $serverSchemaVersion, uploaded $uploadedSchemaVersion)"
+                        )
+                        call.respond(
+                            HttpStatusCode.Conflict,
+                            PeerSchemaMismatchResponse(
+                                error = "SCHEMA_MISMATCH",
+                                serverSchemaVersion = serverSchemaVersion,
+                                uploadedSchemaVersion = uploadedSchemaVersion,
+                                message = "$message See https://bigtlb.github.io/healthcoach/database-schema-compatibility.html"
+                            )
+                        )
+                        return@post
+                    }
+
+                    // Atomic swap of the database file
                     val backupFile = File(stagingDir, "${targetFile.name}.bak_${generateUuid()}")
 
                     if (targetFile.exists()) {
@@ -597,6 +646,21 @@ class PeerServerManager(
             if (read != SQLITE_MAGIC_HEADER.size) return false
         }
         return headerBytes.contentEquals(SQLITE_MAGIC_HEADER)
+    }
+
+    private fun readDatabaseSchemaVersion(file: File): Long? {
+        if (!file.exists()) return null
+        return try {
+            val driver = driverFactory.createDriverForPath(file.absolutePath)
+            try {
+                getDbVersion(driver)
+            } finally {
+                driver.close()
+            }
+        } catch (e: Exception) {
+            LoggingConfig.serverLogger.e("Failed to read database schema version for ${file.name}: ${e.message}", e)
+            null
+        }
     }
 
     /**

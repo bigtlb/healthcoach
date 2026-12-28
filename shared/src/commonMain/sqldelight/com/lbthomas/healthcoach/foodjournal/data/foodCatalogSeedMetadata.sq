@@ -1,0 +1,4 @@
+CREATE TABLE foodCatalogSeedMetadata (
+    seedVersion INTEGER PRIMARY KEY NOT NULL,
+    importedAt INTEGER NOT NULL
+);

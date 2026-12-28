@@ -20,12 +20,13 @@ import com.lbthomas.healthcoach.core.theme.HealthCoachTheme
 import com.lbthomas.healthcoach.core.theme.ThemeDefinition
 import com.lbthomas.healthcoach.core.theme.loadAvailableThemeDefinitions
 import com.lbthomas.healthcoach.core.theme.resolveTheme
+import com.lbthomas.healthcoach.core.ui.BarcodeScanAction
 import com.lbthomas.healthcoach.core.ui.Tooltip
 import com.lbthomas.healthcoach.features.profile.ProfileViewModel
-import com.lbthomas.healthcoach.features.profile.ProfileDialog
-import com.lbthomas.healthcoach.features.settings.SettingsDialog
+import com.lbthomas.healthcoach.features.profile.ui.dialogs.ProfileDialog
+import com.lbthomas.healthcoach.features.settings.ui.dialogs.SettingsDialog
 import com.lbthomas.healthcoach.features.settings.SettingsViewModel
-import com.lbthomas.healthcoach.features.share.ShareDialog
+import com.lbthomas.healthcoach.features.share.ui.dialogs.ShareDialog
 import com.lbthomas.healthcoach.features.share.ShareViewModel
 import com.lbthomas.healthcoach.features.sync.SyncNotificationManager
 import com.lbthomas.healthcoach.features.sync.SyncViewModel
@@ -64,6 +65,7 @@ fun App() {
     var showAddWeightEntry by remember { mutableStateOf(false) }
     var showAddBloodPressureEntry by remember { mutableStateOf(false) }
     var showLogFood by remember { mutableStateOf(false) }
+    var scannedFoodCode by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -166,28 +168,47 @@ fun App() {
                 },
                 floatingActionButton = {
                     if (!isWideLayout && (selectedPage == SelectedPage.WeightView || selectedPage == SelectedPage.BloodPressureView || selectedPage == SelectedPage.JournalView)) {
-                        FloatingActionButton(
-                            onClick = {
-                                when (selectedPage) {
-                                    SelectedPage.WeightView -> showAddWeightEntry = true
-                                    SelectedPage.BloodPressureView -> showAddBloodPressureEntry = true
-                                    SelectedPage.JournalView -> showLogFood = true
-                                    SelectedPage.GraphsView -> {}
-                                }
-                            },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Tooltip("Add new entry\n(Ctrl + N or '+')") {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = when (selectedPage) {
-                                        SelectedPage.WeightView -> "Add new weight"
-                                        SelectedPage.BloodPressureView -> "Add new blood pressure"
-                                        SelectedPage.JournalView -> "Log food"
-                                        SelectedPage.GraphsView -> "Add new entry"
-                                    }
+                            if (selectedPage == SelectedPage.JournalView) {
+                                BarcodeScanAction(
+                                    onBarcodeScanned = { code ->
+                                        scannedFoodCode = code
+                                        showLogFood = true
+                                    },
+                                    contentDescription = "Scan barcode to search foods",
+                                    isFab = true
                                 )
+                            }
+
+                            FloatingActionButton(
+                                onClick = {
+                                    when (selectedPage) {
+                                        SelectedPage.WeightView -> showAddWeightEntry = true
+                                        SelectedPage.BloodPressureView -> showAddBloodPressureEntry = true
+                                        SelectedPage.JournalView -> {
+                                            scannedFoodCode = null
+                                            showLogFood = true
+                                        }
+                                        SelectedPage.GraphsView -> {}
+                                    }
+                                },
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ) {
+                                Tooltip("Add new entry\n(Ctrl + N or '+')") {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = when (selectedPage) {
+                                            SelectedPage.WeightView -> "Add new weight"
+                                            SelectedPage.BloodPressureView -> "Add new blood pressure"
+                                            SelectedPage.JournalView -> "Log food"
+                                            SelectedPage.GraphsView -> "Add new entry"
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -210,8 +231,10 @@ fun App() {
                         runCatching { focusRequester.requestFocus() }
                     },
                     showLogFood = showLogFood,
+                    scannedFoodCode = scannedFoodCode,
                     onLogFoodDismiss = {
                         showLogFood = false
+                        scannedFoodCode = null
                         runCatching { focusRequester.requestFocus() }
                     },
                     onRequestFocus = {
@@ -269,6 +292,26 @@ fun App() {
             }
 
             val pairingPrompt by SyncNotificationManager.pairingPinPrompt.collectAsState()
+
+            if (settings.sync.googleDriveMigrationNoticePending) {
+                AlertDialog(
+                    onDismissRequest = settingsViewModel::dismissGoogleDriveMigrationNotice,
+                    title = { Text("Google Drive sync is changing") },
+                    text = {
+                        Text(
+                            "Google Drive sync is changing to use a visible folder in My Drive. " +
+                                "Your previous Google Drive authorization and folder selection were cleared, and sync is paused until setup is complete. " +
+                                "You may need to authorize Google Drive again, then choose or create the HealthCoach folder. " +
+                                "Your local HealthCoach data is unchanged."
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = settingsViewModel::dismissGoogleDriveMigrationNotice) {
+                            Text("Continue")
+                        }
+                    }
+                )
+            }
 
             pairingPrompt?.let { prompt ->
                 AlertDialog(

@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 class ShareViewModel(
     private val weightViewModel: WeightViewModel,
     private val settingsViewModel: SettingsViewModel
-) : ViewModel(), com.lbthomas.healthcoach.features.share.ShareDialogViewModel {
+) : ViewModel(), com.lbthomas.healthcoach.features.share.ui.dialogs.ShareDialogViewModel {
     override var selectedTimeFrame: GraphTimeFrame by mutableStateOf(settingsViewModel.settings.value.sharing.selectedTimeFrame)
         private set
 

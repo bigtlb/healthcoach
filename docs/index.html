@@ -379,6 +379,17 @@
             margin-top: 2.5rem;
         }
 
+        .gallery-grid--screenshots {
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            align-items: start;
+        }
+
+        .gallery-item--mobile img {
+            height: 480px;
+            object-fit: contain;
+            background: var(--surface);
+        }
+
         .gallery-item {
             background: #ffffff;
             border: 1px solid var(--border);
@@ -629,7 +640,7 @@
                 <div class="feature-item">
                     <span class="feature-icon">🔄</span>
                     <h3>Private Sync Options</h3>
-                    <p>Synchronize seamlessly between your PC and phone via local folders, direct Wi-Fi LAN peer sync, or private Google Drive sandbox.</p>
+                    <p>Synchronize seamlessly between your PC and phone via local folders, direct Wi-Fi LAN peer sync, or a Google Drive folder you select.</p>
                 </div>
 
                 <div class="feature-item">
@@ -659,7 +670,7 @@
                     <img src="images/food-journal-1-desktop.png" alt="Food Journal on Desktop" loading="lazy">
                     <div class="gallery-caption">
                         <h4>Nutritional Meal Journal</h4>
-                        <p>Searchable USDA food items, macro breakdowns, and calorie tracking.</p>
+                        <p>Daily calorie tracking and meals organized by meal slot.</p>
                     </div>
                 </div>
 
@@ -668,6 +679,214 @@
                     <div class="gallery-caption">
                         <h4>Compound Health Visualizations</h4>
                         <p>Multi-metric comparative charts for weight, calories, and blood pressure.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="gallery-section">
+            <div class="section-header">
+                <h2>Food Journal & Nutrition</h2>
+                <p>Browse foods, log portions, edit meals, and review current nutrient totals on desktop and mobile.</p>
+            </div>
+
+            <div class="gallery-grid gallery-grid--screenshots">
+                <div class="gallery-item">
+                    <a href="images/food-journal-1-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-1-desktop.png" alt="Food journal with meal cards on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Food Journal · Desktop</h4>
+                        <p>Browse daily meals, calorie totals, and recent food entries.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-1-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-1-mobile.png" alt="Food journal with daily calorie total and meal entries on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Food Journal · Mobile</h4>
+                        <p>Review meal entries and calorie progress in the compact layout.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-journal-2-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-2-desktop.png" alt="Food search dialog on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Food Search · Desktop</h4>
+                        <p>Search the catalog and choose from recently logged foods.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-2-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-2-mobile.png" alt="Food search dialog and recent foods on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Food Search · Mobile</h4>
+                        <p>Find foods and open the meal flow from a touch-friendly list.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-journal-3-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-3-desktop.png" alt="Edit Meal Entry dialog with portion selection and nutrition preview on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Edit Meal Entry · Desktop</h4>
+                        <p>Choose a food portion, meal date, slot, and amount with a live nutrient preview.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-3a-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-3a-mobile.png" alt="Edit Meal Entry portion and amount controls on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Edit Meal Entry · Mobile</h4>
+                        <p>Set the selected portion, date, meal slot, and multiplier.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-3b-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-3b-mobile.png" alt="Edit Meal Entry nutrition preview on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Meal Nutrition Preview · Mobile</h4>
+                        <p>Scroll the live nutrient values for the selected portion and amount.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-journal-4-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-4-desktop.png" alt="Food journal daily calorie and expanded nutrient totals on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Nutrient Totals · Desktop</h4>
+                        <p>Review daily calories and a broad nutrient breakdown alongside health trends.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-4-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-4-mobile.png" alt="Expanded daily nutrient totals on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Nutrient Totals · Mobile</h4>
+                        <p>See detailed daily nutrient amounts and percent daily values.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-journal-5-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-5-desktop.png" alt="Food journal daily summary and logged meal on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Meal Summary · Desktop</h4>
+                        <p>View the day’s calorie progress, nutrient summary, and logged meal cards.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-journal-5-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-journal-5-mobile.png" alt="Food journal daily summary and logged meal on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Daily Meal Summary · Mobile</h4>
+                        <p>See calorie progress, daily nutrients, and meal slots on a phone.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="gallery-section">
+            <div class="section-header">
+                <h2>Food Item Editor</h2>
+                <p>Create and maintain food details, multiple portions, nutrient values, and lookup codes.</p>
+            </div>
+
+            <div class="gallery-grid gallery-grid--screenshots">
+                <div class="gallery-item">
+                    <a href="images/food-entry-1-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-1-desktop.png" alt="New food item editor with details and default portion on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Create a Food · Desktop</h4>
+                        <p>Enter food details and start with a default serving portion.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-entry-1-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-1-mobile.png" alt="New food item editor on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Create a Food · Mobile</h4>
+                        <p>Enter food details and manage portions in the mobile editor.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-entry-2-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-2-desktop.png" alt="Food editor with calories and nutrient amount fields on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Nutrient Values · Desktop</h4>
+                        <p>Enter calories and the nutrient amounts for a food portion.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-entry-2-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-2-mobile.png" alt="Food editor nutrient amount fields on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Nutrient Values · Mobile</h4>
+                        <p>Edit calorie and nutrient inputs in the vertically scrolling form.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-entry-3-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-3-desktop.png" alt="Existing food editor with several portions and a derived serving on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Multiple Portions · Desktop</h4>
+                        <p>Maintain base and derived portions, including their measured multipliers.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-entry-3-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-3-mobile.png" alt="Existing food editor with several portion chips on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Multiple Portions · Mobile</h4>
+                        <p>Browse portion chips and edit the selected serving on a phone.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item">
+                    <a href="images/food-entry-4-desktop.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-4-desktop.png" alt="Food editor with product codes and scan action on desktop" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Food Codes · Desktop</h4>
+                        <p>Store multiple lookup codes and add more with the scan action.</p>
+                    </div>
+                </div>
+
+                <div class="gallery-item gallery-item--mobile">
+                    <a href="images/food-entry-4-mobile.png" target="_blank" rel="noopener">
+                        <img src="images/food-entry-4-mobile.png" alt="Food editor with product codes and scan action on mobile" loading="lazy">
+                    </a>
+                    <div class="gallery-caption">
+                        <h4>Food Codes · Mobile</h4>
+                        <p>Manage product codes or scan one directly from the editor.</p>
                     </div>
                 </div>
             </div>

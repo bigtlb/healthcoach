@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Schema Compatibility | HealthCoach</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            font-family: system-ui, sans-serif;
+            line-height: 1.6;
+        }
+
+        body {
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 2rem 1.25rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+        }
+
+        th,
+        td {
+            border: 1px solid #8886;
+            padding: 0.7rem;
+            text-align: left;
+        }
+
+        th {
+            background: #8882;
+        }
+
+        code {
+            overflow-wrap: anywhere;
+        }
+
+        .status {
+            min-height: 1.6em;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>HealthCoach database schema compatibility</h1>
+    <p>
+        Peer-to-peer synchronization requires the client and server to use the same database schema version.
+        If the versions differ, syncing stops before the downloaded database is migrated or merged.
+    </p>
+    <ul>
+        <li>If the client schema is older, upgrade the client to a release that supports the server schema.</li>
+        <li>If the server schema is older, upgrade the server to a release that supports the client schema.</li>
+        <li>Compare the detected schema numbers shown by HealthCoach with the released versions below.</li>
+    </ul>
+
+    <p>
+        This history lists the earliest tagged release as a baseline, then only releases that introduced a new
+        database schema version. Each entry summarizes the schema changes introduced by that release.
+    </p>
+    <p id="history-status" class="status" role="status">Loading released schema history…</p>
+    <table>
+        <thead>
+        <tr>
+            <th>HealthCoach release</th>
+            <th>Database schema</th>
+            <th>Schema changes introduced</th>
+        </tr>
+        </thead>
+        <tbody id="release-history">
+        <tr><td colspan="3">Release history will appear here.</td></tr>
+        </tbody>
+    </table>
+
+    <p>
+        For Google Drive and local-folder sync, HealthCoach can migrate an older remote database after preserving
+        a versioned backup of the original. This forward-migration behavior does not apply to peer-to-peer sync,
+        where the server database is never migrated by a client.
+    </p>
+</main>
+<script>
+    const historyStatus = document.getElementById("history-status");
+    const releaseHistory = document.getElementById("release-history");
+    const historyMarker = /<!--\s*HEALTHCOACH_DATABASE_SCHEMA_HISTORY\s*([\s\S]*?)\s*-->/;
+
+    async function loadSchemaHistory() {
+        try {
+            const releaseResponse = await fetch(
+                "https://api.github.com/repos/bigtlb/healthcoach/releases/latest",
+                { headers: { Accept: "application/vnd.github+json" } }
+            );
+            if (releaseResponse.ok) {
+                const release = await releaseResponse.json();
+                const marker = release.body?.match(historyMarker);
+                if (marker) return JSON.parse(marker[1]);
+            }
+        } catch (_) {
+            // Fall back to the last generated snapshot if GitHub's API is unavailable.
+        }
+
+        const snapshotResponse = await fetch("database-schema-history.json", { cache: "no-cache" });
+        if (!snapshotResponse.ok) throw new Error("Could not load the generated schema history.");
+        return snapshotResponse.json();
+    }
+
+    function renderSchemaHistory(history) {
+        const releases = [...history.releases].reverse();
+        releaseHistory.replaceChildren();
+        for (const entry of releases) {
+            const row = document.createElement("tr");
+            const releaseCell = document.createElement("td");
+            const releaseLink = document.createElement("a");
+            releaseLink.href = `https://github.com/bigtlb/healthcoach/releases/tag/${encodeURIComponent(entry.release)}`;
+            releaseLink.textContent = entry.release;
+            releaseLink.rel = "noopener noreferrer";
+            releaseCell.append(releaseLink);
+
+            const schemaCell = document.createElement("td");
+            schemaCell.textContent = entry.schemaVersion;
+            const changesCell = document.createElement("td");
+            changesCell.textContent = entry.schemaChanges.join("; ");
+            row.append(releaseCell, schemaCell, changesCell);
+            releaseHistory.append(row);
+        }
+        historyStatus.textContent = `Showing ${releases.length} schema-version records through ${history.generatedFor}.`;
+    }
+
+    loadSchemaHistory()
+        .then(renderSchemaHistory)
+        .catch(() => {
+            historyStatus.textContent = "Released schema history is temporarily unavailable.";
+            releaseHistory.replaceChildren();
+        });
+</script>
+</body>
+</html>

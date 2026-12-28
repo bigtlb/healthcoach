@@ -1,0 +1,25 @@
+CREATE TABLE nutrientUnit (
+    id TEXT PRIMARY KEY NOT NULL,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    abbreviation TEXT NOT NULL
+);
+
+insert:
+INSERT INTO nutrientUnit (id, code, name, abbreviation)
+VALUES (?, ?, ?, ?);
+
+selectAll:
+SELECT *
+FROM nutrientUnit
+ORDER BY name ASC;
+
+selectById:
+SELECT *
+FROM nutrientUnit
+WHERE id = ?;
+
+selectByCode:
+SELECT *
+FROM nutrientUnit
+WHERE code = ?;

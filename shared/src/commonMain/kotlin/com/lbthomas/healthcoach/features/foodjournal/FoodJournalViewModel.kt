@@ -2,11 +2,27 @@ package com.lbthomas.healthcoach.features.foodjournal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lbthomas.healthcoach.core.enums.MealTime
 import com.lbthomas.healthcoach.core.utils.today
-import com.lbthomas.healthcoach.features.foodjournal.data.*
+import com.lbthomas.healthcoach.features.foodjournal.data.DailyMealSummaryData
+import com.lbthomas.healthcoach.features.foodjournal.data.DefaultNutrientData
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodCodeData
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemData
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummary
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummarySearch
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummarySearchResult
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodJournalRepository
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodUnitData
+import com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData
+import com.lbthomas.healthcoach.features.foodjournal.data.NutrientTypeData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -22,36 +38,47 @@ open class FoodJournalViewModel : ViewModel {
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     val foodUnits: StateFlow<List<FoodUnitData>>
-    val foodItems: StateFlow<List<FoodItemData>>
-    val searchResults: StateFlow<List<FoodSearchResult>>
-    val recentFoodItems: StateFlow<List<FoodItemData>>
-    val frequentFoodItems: StateFlow<List<FoodItemData>>
+    val portionLabelSuggestions: StateFlow<List<String>>
+    val nutrientTypes: StateFlow<List<NutrientTypeData>>
+    val foodItems: StateFlow<List<FoodItemSummary>>
+    val searchResults: StateFlow<List<FoodItemSummarySearchResult>>
+    val recentFoodItems: StateFlow<List<FoodItemSummary>>
+    val frequentFoodItems: StateFlow<List<FoodItemSummary>>
     val dailyMealSummary: StateFlow<DailyMealSummaryData>
     val dailyCalorieTotals: StateFlow<Map<LocalDate, Double>>
+    private val previewFoodItems: Map<String, FoodItemData>
 
     @OptIn(ExperimentalCoroutinesApi::class)
     constructor(repository: FoodJournalRepository) : super() {
         this.repository = repository
+        previewFoodItems = emptyMap()
 
         foodUnits = repository
             .observeAllFoodUnits()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+        portionLabelSuggestions = repository
+            .observePortionLabelSuggestions()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        nutrientTypes = repository
+            .observeNutrientTypes()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
         foodItems = repository
-            .observeAllFoodItems()
+            .observeFoodItemSummaries()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-        recentFoodItems = repository
-            .observeRecentFoodItems(30)
+        recentFoodItems = foodItems
+            .map { summaries -> FoodItemSummarySearch.recent(summaries, 30) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-        frequentFoodItems = repository
-            .observeFrequentFoodItems(30)
+        frequentFoodItems = foodItems
+            .map { summaries -> FoodItemSummarySearch.frequent(summaries, 30) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-        searchResults = _searchQuery
-            .flatMapLatest { query ->
-                repository.searchFoodItemsWithRelevance(query)
+        searchResults = combine(_searchQuery, foodItems) { query, summaries ->
+                FoodItemSummarySearch.rank(summaries, query)
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -82,14 +109,34 @@ open class FoodJournalViewModel : ViewModel {
         previewDailyCalorieTotals: Map<LocalDate, Double> = emptyMap()
     ) : super() {
         this.repository = null
+        previewFoodItems = previewItems.associateBy { it.id }
         _selectedDate.value = previewDate
         _searchQuery.value = previewSearchQuery
         dailyMealSummary = MutableStateFlow(previewSummary).asStateFlow()
-        foodUnits = MutableStateFlow(previewUnits).asStateFlow()
-        foodItems = MutableStateFlow(previewItems).asStateFlow()
-        recentFoodItems = MutableStateFlow(previewRecentItems).asStateFlow()
-        frequentFoodItems = MutableStateFlow(previewFrequentItems).asStateFlow()
-        searchResults = MutableStateFlow(previewItems.map { FoodSearchResult(it, 100.0) }).asStateFlow()
+        foodUnits = MutableStateFlow(
+            previewUnits.sortedWith(compareBy<FoodUnitData> { it.name.lowercase() }.thenBy { it.name })
+        ).asStateFlow()
+        portionLabelSuggestions = MutableStateFlow(
+            DefaultNutrientData.PortionLabels.sortedWith(compareBy<String> { it.lowercase() }.thenBy { it })
+        ).asStateFlow()
+        nutrientTypes = MutableStateFlow(DefaultNutrientData.Types.map { type ->
+            val unit = DefaultNutrientData.Units.first { it.id == type.defaultUnitId }
+            NutrientTypeData(
+                id = type.id,
+                code = type.code,
+                name = type.name,
+                displayOrder = type.displayOrder,
+                displayGroup = type.displayGroup,
+                parentTypeId = type.parentTypeId,
+                defaultUnitId = type.defaultUnitId,
+                defaultUnitAbbreviation = unit.abbreviation
+            )
+        }).asStateFlow()
+        val previewSummaries = previewItems.map(FoodItemData::toSummary)
+        foodItems = MutableStateFlow(previewSummaries).asStateFlow()
+        recentFoodItems = MutableStateFlow(previewRecentItems.map(FoodItemData::toSummary)).asStateFlow()
+        frequentFoodItems = MutableStateFlow(previewFrequentItems.map(FoodItemData::toSummary)).asStateFlow()
+        searchResults = MutableStateFlow(previewSummaries.map { FoodItemSummarySearchResult(it, 100.0) }).asStateFlow()
         dailyCalorieTotals = MutableStateFlow(previewDailyCalorieTotals).asStateFlow()
     }
 
@@ -134,11 +181,15 @@ open class FoodJournalViewModel : ViewModel {
     fun addFoodItem(
         name: String,
         unitName: String,
-        unitQuantity: Double,
+        unitQuantity: Double?,
         caloriesPerUnit: Double,
         brand: String? = null,
         upc: String? = null,
-        description: String? = null
+        description: String? = null,
+        foodCodes: List<String> = upc?.let(::listOf) ?: emptyList(),
+        nutrients: Map<String, Double> = emptyMap(),
+        portionLabel: String = unitName,
+        foodUnitName: String? = null
     ): String? {
         return repository?.addFoodItem(
             name = name,
@@ -147,12 +198,34 @@ open class FoodJournalViewModel : ViewModel {
             caloriesPerUnit = caloriesPerUnit,
             brand = brand,
             upc = upc,
-            description = description
+            description = description,
+            foodCodes = foodCodes,
+            nutrients = nutrients,
+            portionLabel = portionLabel,
+            foodUnitName = foodUnitName
         )
+    }
+
+    fun addFoodItem(item: FoodItemData): String? = repository?.addFoodItem(item)
+
+    fun resolveLegacyFoodCodeConflict(value: String, selectedFoodItemId: String) {
+        repository?.resolveLegacyFoodCodeConflict(value, selectedFoodItemId)
     }
 
     fun updateFoodItem(item: FoodItemData) {
         repository?.updateFoodItem(item)
+    }
+
+    suspend fun loadFoodItemDetails(id: String): FoodItemData? {
+        val source = repository ?: return previewFoodItems[id]
+        return source.loadFoodItemDetails(id)
+    }
+
+    suspend fun loadFoodCodes(): List<FoodCodeData> = repository?.loadAllFoodCodes().orEmpty()
+
+    suspend fun loadFoodCodesForFoodItem(id: String): List<String> {
+        val source = repository ?: return previewFoodItems[id]?.foodCodes.orEmpty()
+        return source.loadFoodCodesForFoodItem(id)
     }
 
     fun deleteFoodItem(id: String) {
@@ -160,32 +233,13 @@ open class FoodJournalViewModel : ViewModel {
     }
 
     // Meal Entry Operations
-    fun logMeal(
-        date: LocalDate = _selectedDate.value,
-        mealTime: MealTime,
-        foodName: String,
-        unitName: String,
-        unitQuantity: Double,
-        caloriesPerUnit: Double,
-        portionMultiplier: Double,
-        foodId: String? = null,
-        foodDescription: String? = null,
-        brand: String? = null
-    ): String? {
-        return repository?.addMealEntry(
-            date = date,
-            mealTime = mealTime,
-            foodName = foodName,
-            unitName = unitName,
-            unitQuantity = unitQuantity,
-            caloriesPerUnit = caloriesPerUnit,
-            portionMultiplier = portionMultiplier,
-            totalCalories = portionMultiplier * caloriesPerUnit,
-            foodId = foodId,
-            foodDescription = foodDescription,
-            brand = brand
-        )
-    }
+    fun logMeal(entry: MealEntryData): String? = repository?.addMealEntry(entry)
+
+    fun replaceMealEntry(existingMealEntryId: String, replacement: MealEntryData): String? =
+        repository?.replaceMealEntry(existingMealEntryId, replacement)
+
+    fun prepareMealReplacement(existingMealEntry: MealEntryData, updatedFoodItem: FoodItemData): MealEntryData? =
+        repository?.prepareMealReplacement(existingMealEntry, updatedFoodItem)
 
     fun updateMealEntry(entry: MealEntryData) {
         repository?.updateMealEntry(entry)
@@ -195,3 +249,18 @@ open class FoodJournalViewModel : ViewModel {
         repository?.deleteMealEntry(id)
     }
 }
+
+private fun FoodItemData.toSummary() = FoodItemSummary(
+    id = id,
+    name = name,
+    brand = brand,
+    description = description,
+    defaultPortionId = defaultPortionId,
+    portionLabel = portionLabel,
+    portionQuantity = unitQuantity,
+    foodUnitName = foodUnitName,
+    caloriesPerUnit = caloriesPerUnit,
+    usageCount = 0L,
+    lastUsedAt = 0L,
+    foodCodes = foodCodes
+)

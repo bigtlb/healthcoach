@@ -6,16 +6,19 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 
 @Composable
 actual fun VerticalScrollbarBox(
     state: LazyListState,
     modifier: Modifier,
+    fadeColor: Color,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
         content()
+        VerticalScrollFadeOverlay(state.canScrollForward, fadeColor)
     }
 }
 
@@ -23,9 +26,11 @@ actual fun VerticalScrollbarBox(
 actual fun VerticalScrollbarBox(
     state: ScrollState,
     modifier: Modifier,
+    fadeColor: Color,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
         content()
+        VerticalScrollFadeOverlay(state.canScrollForward, fadeColor)
     }
 }

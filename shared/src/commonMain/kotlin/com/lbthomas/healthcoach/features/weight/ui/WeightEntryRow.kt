@@ -5,9 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
-import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,6 +15,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lbthomas.healthcoach.core.enums.WeightUnit
 import com.lbthomas.healthcoach.core.theme.extendedColors
+import com.lbthomas.healthcoach.core.ui.ChangeDirection
+import com.lbthomas.healthcoach.core.ui.ChangeDirectionIndicator
 import com.lbthomas.healthcoach.core.ui.Tooltip
 import com.lbthomas.healthcoach.core.utils.DOW
 import com.lbthomas.healthcoach.features.settings.data.SettingsData
@@ -52,13 +51,12 @@ fun WeightEntryRow(
             ) {
                 RowDate(currentAndPriorEntry.first)
 
-                Spacer(modifier = Modifier.weight(1f))
-
                 // Weight
                 RowData(
                     entry = currentAndPriorEntry.first,
                     prior = currentAndPriorEntry.second,
-                    settings = settings
+                    settings = settings,
+                    modifier = Modifier.weight(1f)
                 )
 
                 // Delete button
@@ -82,24 +80,25 @@ internal fun RowData(
     } ?: 0.0
 
     val extColors = MaterialTheme.extendedColors
-    val (changeIcon, iconColor, changeDescription) = when {
-        change < 0.0 -> Triple(Icons.Outlined.KeyboardDoubleArrowDown, extColors.weightDecrease.color, "Decrease")
-        change > 0.0 -> Triple(Icons.Outlined.KeyboardDoubleArrowUp, extColors.weightIncrease.color, "Increase")
-        else -> Triple(Icons.Outlined.Stop, extColors.weightNoChange.color, "No change")
+    val (changeDirection, iconColor, changeDescription) = when {
+        change < 0.0 -> Triple(ChangeDirection.DOWN, extColors.weightDecrease.color, "Decrease")
+        change > 0.0 -> Triple(ChangeDirection.UP, extColors.weightIncrease.color, "Increase")
+        else -> Triple(ChangeDirection.NO_CHANGE, extColors.weightNoChange.color, "No change")
     }
 
     Row(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = changeIcon,
-            contentDescription = changeDescription,
-            tint = iconColor,
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(24.dp))
+        Box(
+            modifier = Modifier.width(40.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ChangeDirectionIndicator(changeDirection, iconColor, changeDescription)
+        }
+        Spacer(modifier = Modifier.weight(1f))
         Text(
             text = String.format("%+.1f $units", change),
             maxLines = 1,

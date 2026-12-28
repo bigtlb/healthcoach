@@ -30,7 +30,7 @@ HealthCoach is engineered from the ground up around **complete user data soverei
 * **No Third-Party Intermediaries**: Your personal records are never sent, sold, scanned, or uploaded to any third party or centralized cloud server.
 * **Explicit User-Controlled Sync**: Data only leaves your device when you explicitly configure and initiate synchronization. It is transmitted solely to storage endpoints you own and control:
   * **Local / Mounted Folders**: Personal local folders, USB storage, or directories synchronized by your personal cloud clients (Proton Drive, OneDrive, Dropbox).
-  * **Google Drive Application Sandbox**: An isolated, private partition (`appDataFolder`) accessible only by your authenticated Google account, invisible to standard Drive file listings.
+  * **Google Drive**: A visible folder in your My Drive selected by you through Google authorization; HealthCoach accesses only files selected or created for sync.
   * **Peer-to-Peer LAN Streaming**: Direct, local Wi-Fi synchronization between your devices over a PIN-authenticated and paired connection without touching the public internet.
 
 ---
@@ -56,9 +56,9 @@ Choose a timeframe and share weight progress as text, a chart, or an icon, with 
 | :---: | :---: | :---: |
 | [<img src="docs/images/Share_With_Graph_And_Weight.png" alt="Weight progress chart with exact values" height="180" />](docs/images/Share_With_Graph_And_Weight.png) | [<img src="docs/images/Share_With_Graph_No_Weight.png" alt="Weight progress chart without exact values" height="180" />](docs/images/Share_With_Graph_No_Weight.png) | [<img src="docs/images/Share_With_Icon.png" alt="Weight progress icon summary" height="180" />](docs/images/Share_With_Icon.png) |
 
-👉 **[Explore the Complete Visual Feature Gallery (29 Screenshots across Desktop & Mobile)](docs/GALLERY.md)**
+👉 **[Explore the Complete Visual Feature Gallery across Desktop & Mobile](docs/GALLERY.md)**
 
-*(Detailed visual walkthrough covering Weight Analytics and Sharing, Blood Pressure classifications, Food Journaling & Portion Scaling, Metabolic Profiling, Multi-Axis Compound Graphs, and P2P Wi-Fi Sync.)*
+*(Detailed visual walkthrough covering Weight Analytics and Sharing, Blood Pressure classifications, Food Journaling, Nutrient Totals & Food Editing, Metabolic Profiling, Multi-Axis Compound Graphs, and P2P Wi-Fi Sync.)*
 
 ---
 
@@ -113,7 +113,7 @@ Choose a timeframe and share weight progress as text, a chart, or an icon, with 
 * **SQLite Schema Compatibility Gating**: Pre-sync validation via SQLite `PRAGMA user_version` protecting databases from schema mismatch corruption.
 * **Multiple Storage Targets**:
   * **Local Folder & Mounted Drives**: Direct sync to local directories, USB keys, or desktop cloud mounts (Proton Drive, OneDrive, Dropbox).
-  * **Google Drive (`appDataFolder`)**: PKCE OAuth 2.0 desktop synchronization directly with Google Drive's isolated application storage.
+  * **Google Drive (selected folder)**: OAuth synchronization to a visible My Drive folder using the `drive.file` scope.
   * **Peer-to-Peer LAN Synchronization**: Symmetric embedded Ktor server/client enabling direct Wi-Fi sync between Desktop and Android devices with mDNS zero-configuration discovery and PIN-authenticated pairing.
 * **Audit Metadata & Live UI Indicators**: Animated top-bar sync button, error badge overlays, sync history timestamps, and toast notifications on remote connection.
 

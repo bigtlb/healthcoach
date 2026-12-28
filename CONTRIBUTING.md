@@ -13,7 +13,7 @@ To maximize user well-being and data security, every contribution must uphold th
 1. **User Data Sovereignty & Absolute Privacy**:
    - All personal metrics (weight, blood pressure, food journal, fasting) must be stored locally in SQLite via SqlDelight.
    - **Zero Telemetry / Zero Tracking**: Never introduce analytics SDKs, tracking beacons, diagnostic phone-home routines, or unprompted remote network calls.
-   - Remote synchronization is strictly opt-in by the user (local folder export/import, LAN peer-to-peer pairing, or personal Google Drive `appDataFolder` sandbox).
+   - Remote synchronization is strictly opt-in by the user (local folder export/import, LAN peer-to-peer pairing, or a user-selected Google Drive folder).
 
 2. **Medical Disclaimers & Compliance**:
    - HealthCoach is a personal wellness tool, not a certified medical device.

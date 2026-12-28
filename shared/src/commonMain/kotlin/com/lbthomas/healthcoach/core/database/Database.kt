@@ -8,42 +8,101 @@ import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.Database.Companion.Schema
 import com.lbthomas.healthcoach.features.foodjournal.data.DefaultFoodData
 
+fun SqlDriver.notifyDatabaseQueriesChanged() {
+    notifyListeners(
+        "weightEntry",
+        "bloodPressureEntry",
+        "foodUnit",
+        "foodItem",
+        "foodCode",
+        "foodCodeConflict",
+        "foodPortion",
+        "foodNutrient",
+        "nutrientType",
+        "nutrientUnit",
+        "nutrientDailyValue",
+        "nutritionProvenance",
+        "portionLabel",
+        "mealEntry",
+        "profileSetting"
+    )
+}
+
 fun createDatabase(driverFactory: DriverFactory): Database {
     val driver = driverFactory.createDriver()
-    return createDatabaseForDriver(driver)
+    return createDatabaseForDriver(driver, driverFactory, driverFactory.getDatabaseFilePath())
 }
 
 fun createDatabaseForPath(driverFactory: DriverFactory, dbFilePath: String): Database {
     val driver = driverFactory.createDriverForPath(dbFilePath)
-    return createDatabaseForDriver(driver)
+    return createDatabaseForDriver(driver, driverFactory, dbFilePath)
 }
 
-fun createDatabaseForDriver(driver: SqlDriver): Database {
+fun createDatabaseForDriver(
+    driver: SqlDriver,
+    driverFactory: DriverFactory? = null,
+    databaseFilePath: String? = null
+): Database {
+    configureForeignKeyConstraints(driver)
     val database = Database(driver)
 
     configureAutoVacuum(driver)
 
-    database.transaction {
-        val dbVersion = getDbVersion(driver)
-        val schemaVersion = Schema.version
-        if (dbVersion == 0L) {
-            Schema.create(driver)
-            setDbVersion(driver, schemaVersion)
-            Logger.i("dbinit: created tables, setVersion to $schemaVersion")
-        } else {
-            Logger.i("dbinit: existing tables, version $dbVersion")
-            if (schemaVersion > dbVersion) {
-                Logger.i("dbinit: upgrading tables from $dbVersion to $schemaVersion")
-                Schema.migrate(driver, dbVersion, schemaVersion)
-                setDbVersion(driver, schemaVersion)
-                Logger.i("dbinit: upgraded tables to version $schemaVersion")
-            }
+    val dbVersion = getDbVersion(driver)
+    val schemaVersion = Schema.version
+    val schemaNeedsMigration = dbVersion < schemaVersion
+    val seedImportRequired = dbVersion <= schemaVersion &&
+        (schemaNeedsMigration || getFoodCatalogSeedVersion(driver) < 1L)
+    val seedPath = if (driverFactory != null && seedImportRequired) {
+        driverFactory.getFoodCatalogSeedDatabasePath()
+    } else {
+        null
+    }
+    val seedDriver = seedPath?.let { driverFactory!!.createFoodCatalogSeedDriver(it) }
+    try {
+        check(dbVersion == 0L || dbVersion >= 7L || seedDriver != null) {
+            "The food catalog seed is required to upgrade databases from schema versions below 7."
         }
+        database.transaction {
+            if (dbVersion == 0L) {
+                Schema.create(driver)
+                Logger.i("dbinit: created tables, setVersion to $schemaVersion")
+            } else {
+                Logger.i("dbinit: existing tables, version $dbVersion")
+                if (schemaVersion > dbVersion) {
+                    Logger.i("dbinit: upgrading tables from $dbVersion to $schemaVersion")
+                    if (dbVersion in 1L until 7L) {
+                        driver.execute(null, "PRAGMA defer_foreign_keys = ON", 0, null)
+                    }
+                    Schema.migrate(driver, dbVersion, schemaVersion)
+                    Logger.i("dbinit: upgraded tables to $schemaVersion")
+                }
+            }
+            if (seedDriver != null) {
+                importFoodCatalogSeedRows(seedDriver, driver)
+                recordFoodCatalogSeedImported(driver)
+            }
+            if (dbVersion <= schemaVersion) setDbVersion(driver, schemaVersion)
+        }
+    } finally {
+        seedDriver?.close()
     }
 
     DefaultFoodData.ensureDefaultFoodData(database)
 
     return database
+}
+
+fun configureForeignKeyConstraints(driver: SqlDriver) {
+    driver.execute(null, "PRAGMA foreign_keys = ON", 0, null)
+    val foreignKeysEnabled = driver.executeQuery(
+        null,
+        "PRAGMA foreign_keys",
+        { cursor -> QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else null) },
+        0,
+        null
+    ).value == 1L
+    check(foreignKeysEnabled) { "SQLite foreign-key enforcement could not be enabled." }
 }
 
 fun configureAutoVacuum(driver: SqlDriver) {

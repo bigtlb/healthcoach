@@ -8,7 +8,6 @@ import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
 import java.awt.image.BufferedImage
 import java.net.URI
-import javax.imageio.ImageIO
 
 actual object ShareApi {
 

@@ -1,9 +1,9 @@
 package com.lbthomas.healthcoach.core.sync.p2p
 
-import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.lbthomas.healthcoach.Database
 import com.lbthomas.healthcoach.core.database.DriverFactory
 import com.lbthomas.healthcoach.core.database.createDatabaseForDriver
+import com.lbthomas.healthcoach.core.database.createJdbcSqliteDriver
 import com.lbthomas.healthcoach.core.sync.FileUtils
 import com.lbthomas.healthcoach.core.sync.SyncProviderType
 import com.lbthomas.healthcoach.core.sync.adapters.PeerToPeerStorageAdapter
@@ -33,8 +33,8 @@ class PeerToPeerStorageAdapterTest {
         settingsStore = SettingsStore(settingsFile)
 
         testDriverFactory = object : DriverFactory() {
-            override fun createDriver() = JdbcSqliteDriver("jdbc:sqlite:${dbDir.absolutePath}/healthcoach.db")
-            override fun createDriverForPath(dbFilePath: String) = JdbcSqliteDriver("jdbc:sqlite:$dbFilePath")
+            override fun createDriver() = createJdbcSqliteDriver("jdbc:sqlite:${dbDir.absolutePath}/healthcoach.db")
+            override fun createDriverForPath(dbFilePath: String) = createJdbcSqliteDriver("jdbc:sqlite:$dbFilePath")
             override fun getDatabaseDirectory() = dbDir.absolutePath
             override fun getDatabaseFilePath() = "${dbDir.absolutePath}/healthcoach.db"
         }

@@ -239,7 +239,7 @@ private fun EnterWeightValue(
     )
 }
 
-@Preview(name = "Editable Weight")
+@Preview(name = "Editable Weight", widthDp = 600, heightDp = 750, showBackground = true)
 @Composable
 fun WeightEntryEditDialogPreview() {
     KoinApplication(
@@ -261,7 +261,7 @@ fun WeightEntryEditDialogPreview() {
     )
 }
 
-@Preview(name = "Add Weight")
+@Preview(name = "Add Weight", widthDp = 600, heightDp = 750, showBackground = true)
 @Composable
 fun WeightEntryAddDialogPreview() {
     KoinApplication(

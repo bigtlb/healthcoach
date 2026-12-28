@@ -1,0 +1,28 @@
+CREATE TABLE nutrientType (
+    id TEXT PRIMARY KEY NOT NULL,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    displayOrder INTEGER NOT NULL,
+    displayGroup TEXT NOT NULL,
+    parentTypeId TEXT REFERENCES nutrientType(id),
+    defaultUnitId TEXT NOT NULL REFERENCES nutrientUnit(id)
+);
+
+insert:
+INSERT INTO nutrientType (id, code, name, displayOrder, displayGroup, parentTypeId, defaultUnitId)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectAll:
+SELECT *
+FROM nutrientType
+ORDER BY displayOrder ASC;
+
+selectById:
+SELECT *
+FROM nutrientType
+WHERE id = ?;
+
+selectByCode:
+SELECT *
+FROM nutrientType
+WHERE code = ?;

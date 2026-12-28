@@ -1,0 +1,60 @@
+CREATE TABLE foodPortion (
+    id TEXT PRIMARY KEY NOT NULL,
+    foodItemId TEXT NOT NULL REFERENCES foodItem(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    quantity REAL CHECK (quantity IS NULL OR quantity > 0),
+    foodUnitId TEXT REFERENCES foodUnit(id),
+    basisPortionId TEXT REFERENCES foodPortion(id),
+    multiplier REAL,
+    updated_at INTEGER NOT NULL,
+    CHECK (
+        (basisPortionId IS NULL AND multiplier IS NULL)
+        OR (basisPortionId IS NOT NULL AND multiplier > 0)
+    ),
+    CHECK (
+        (quantity IS NULL AND foodUnitId IS NULL)
+        OR (quantity IS NOT NULL AND foodUnitId IS NOT NULL)
+    )
+);
+
+CREATE INDEX foodPortion_foodItemId_label_idx ON foodPortion(foodItemId, label);
+
+insert:
+INSERT INTO foodPortion (id, foodItemId, label, quantity, foodUnitId, basisPortionId, multiplier, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+update:
+UPDATE foodPortion
+SET foodItemId = ?, label = ?, quantity = ?, foodUnitId = ?, basisPortionId = ?, multiplier = ?, updated_at = ?
+WHERE id = ?;
+
+delete:
+DELETE FROM foodPortion
+WHERE id = ?;
+
+selectAll:
+SELECT *
+FROM foodPortion
+ORDER BY foodItemId ASC, label ASC;
+
+selectAllForSync:
+SELECT *
+FROM foodPortion
+ORDER BY basisPortionId IS NOT NULL ASC, id ASC;
+
+selectById:
+SELECT *
+FROM foodPortion
+WHERE id = ?;
+
+selectByFoodItemId:
+SELECT *
+FROM foodPortion
+WHERE foodItemId = ?
+ORDER BY label ASC;
+
+selectByBasisPortionId:
+SELECT *
+FROM foodPortion
+WHERE basisPortionId = ?
+ORDER BY id ASC;

@@ -1,0 +1,36 @@
+CREATE TABLE foodCodeConflict (
+    id TEXT PRIMARY KEY NOT NULL,
+    foodItemId TEXT NOT NULL REFERENCES foodItem(id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    UNIQUE (foodItemId, value)
+);
+
+insert:
+INSERT INTO foodCodeConflict (id, foodItemId, value, updated_at)
+VALUES (?, ?, ?, ?);
+
+delete:
+DELETE FROM foodCodeConflict
+WHERE id = ?;
+
+deleteByValue:
+DELETE FROM foodCodeConflict
+WHERE value = ?;
+
+selectAll:
+SELECT *
+FROM foodCodeConflict
+ORDER BY value ASC, foodItemId ASC;
+
+selectByFoodItemId:
+SELECT *
+FROM foodCodeConflict
+WHERE foodItemId = ?
+ORDER BY value ASC;
+
+selectByValue:
+SELECT *
+FROM foodCodeConflict
+WHERE value = ?
+ORDER BY foodItemId ASC;

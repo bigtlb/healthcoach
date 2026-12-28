@@ -11,13 +11,13 @@ It is structured to provide:
 
 ## High-Level Architecture & Release Principles
 
-* **User Data Sovereignty & Offline Independence**: All health metrics remain stored in an embedded SQLite database on the user's device with zero telemetry. Synchronization only occurs to endpoints chosen by the user (local folders, peer-to-peer Wi-Fi LAN, or private Google Drive `appDataFolder` sandbox).
+* **User Data Sovereignty & Offline Independence**: All health metrics remain stored in an embedded SQLite database on the user's device with zero telemetry. Synchronization only occurs to endpoints chosen by the user (local folders, peer-to-peer Wi-Fi LAN, or a user-selected visible Google Drive folder).
 * **Conventional Commits & Semantic Versioning (SemVer)**: Commit messages follow Conventional Commits (`feat:`, `fix:`, `perf:`, `chore:`). Automated workflows analyze commit history, generate changelogs, tag Git releases (`vMAJOR.MINOR.PATCH`), and inject the active version directly into Gradle builds and the in-app **About** screen.
 * **Seamless Multi-Platform Desktop & Mobile Packaging**:
   - **Windows**: Bundles a standalone installer (`HealthCoach.msi`) containing an embedded Java runtime (via `jlink`/`jpackage`) and native SQLite DLLs. No external Java or driver installations required.
   - **Linux**: Distributed as a sandboxed **Flatpak** on Flathub, alongside standalone `.deb` and `.rpm` packages.
   - **Android**: Distributed as direct `.apk` downloads on GitHub and as signed Android App Bundles (`.aab`) on Google Play.
-* **Unified OAuth Multi-Certificate Strategy**: Google Cloud Console is configured with three Android OAuth Client IDs for the same package (`com.lbthomas.healthcoach`) matching the local debug keystore, CI release keystore, and Google Play App Signing key certificate. This avoids device lock-in and allows Google Drive sync to function identically in local development, direct APK releases, and Google Play installs.
+* **Visible-folder OAuth**: The folder-sync flow requests `drive.file` using the existing Google OAuth clients. Android registrations must match the application ID and signing certificate; do not create replacement clients just to change scopes or configuration names.
 * **Public Landing Page & Client Discovery**: A static GitHub Pages site (`https://bigtlb.github.io/healthcoach/`) provides direct binary download buttons, full release history with categorized Conventional Commit changelogs, legal/privacy policies, and a web destination linked from within the desktop and mobile apps to facilitate peer-to-peer companion setup.
 
 ---
@@ -47,29 +47,21 @@ HealthCoach is personal wellness software. To comply with app store guidelines (
 ### Phase 1: Google Cloud & Google Drive OAuth Setup
 
 #### What's Happening
-HealthCoach supports optional backup and sync via Google Drive's isolated `appDataFolder` sandbox. To enable this across all development and release channels, Google Cloud Console credentials must be configured.
+HealthCoach syncs to a visible, user-selected Google Drive folder using native authorization and the `drive.file` scope. Reuse the existing OAuth clients from the `HealthCoach Sync` project; scopes are requested by the app and are not tied to a new client ID. The app does not migrate, inspect, or prompt to delete old app-data contents.
 
 #### Maintainer Action Items
-- [x] **Google Cloud Project**: Go to [Google Cloud Console](https://console.cloud.google.com/), create or open project `HealthCoach Sync`.
-- [x] **Enable Drive API**: In **APIs & Services** → **Library**, enable **Google Drive API**.
-- [x] **OAuth Consent Screen**:
-  - Set user type to **External**, App name to `HealthCoach`, add support email.
-  - Add scope: `https://www.googleapis.com/auth/drive.appdata` (isolated app storage).
-  - Add personal Google account to **Test Users**.
-- [x] **Generate Desktop OAuth Client ID**:
-  - In **Credentials** → **Create Credentials** → **OAuth client ID** → **Desktop app**.
-  - Save `Client ID` and `Client Secret`.
-- [x] **Generate Android OAuth Client ID (Local Debug)**:
-  - Obtain local debug SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android` (or `./gradlew :androidApp:signingReport`).
-  - Create Android OAuth Client ID with package `com.lbthomas.healthcoach` and the debug SHA-1.
-- [x] **Generate Production Release Keystore & Android OAuth Client ID (CI/CD)**:
-  - Generate release keystore locally:
-    ```bash
-    keytool -genkeypair -v -keystore release.keystore -alias healthcoach -keyalg RSA -keysize 2048 -validity 10000
-    ```
-  - Extract SHA-1: `keytool -list -v -keystore release.keystore -alias healthcoach`
-  - Create a second Android OAuth Client ID in Google Cloud with package `com.lbthomas.healthcoach` and the release keystore SHA-1.
-  - Store a secure offline backup of `release.keystore` and its passwords.
+- [ ] **Select the existing Cloud project**: Open [Google Cloud Console](https://console.cloud.google.com/) and select `HealthCoach Sync`. Do not create a replacement project for this setup.
+- [ ] **Confirm the API and consent scope**:
+  1. In **APIs & Services → Library**, confirm both **Google Drive API** and **Google Picker API** are enabled. The native desktop/mobile Picker flow does not require a Picker API key.
+  2. In **Google Auth Platform → Data Access** (or **APIs & Services → OAuth consent screen → Scopes**), ensure `https://www.googleapis.com/auth/drive.file` is declared. Keep the existing app name, audience, support email, and test-user configuration unless they independently need updating.
+- [ ] **Inventory and reuse the existing clients**: In **Google Auth Platform → Clients** (or **APIs & Services → Credentials**), retain the existing `Desktop`, `Android Local`, `Android CI/CD`, and `Android Google Play Store` clients. Do not create replacements, rename them, or delete them as part of this setup. Use the existing Desktop client ID and its associated secret for desktop builds.
+- [ ] **Verify Android client registrations before assigning them to builds**:
+  1. Run `./gradlew :androidApp:signingReport`. The debug application ID is `com.lbthomas.healthcoach.debug`; the release application ID is `com.lbthomas.healthcoach`.
+  2. Compare each existing Android OAuth client's registered package name and SHA-1 with the build/install path that will use it. The direct-release signing SHA-1 can be checked in `signingReport` or from the configured release keystore with `keytool -list -v`.
+  3. Separately check the **Play App Signing** SHA-1 in Google Play Console under **Setup → App integrity**. Use the existing client registered for that exact package/SHA-1 pair; do not assume the Play and direct-release fingerprints are interchangeable.
+  4. If an existing registration does not match the needed package/SHA-1 pair, stop and resolve the registration choice before configuring that build. Do not substitute a mismatched client ID or create a replacement as part of this setup.
+
+The client names are descriptive labels only. Android OAuth registration is determined by the package name and signing certificate SHA-1, while the client ID values injected by the build are configuration values; a client ID does not register or change an Android package/signing certificate. This flow uses native authorization with `drive.file`; it needs the Google Picker API enabled, but no JavaScript Picker API key or additional Android manifest permission.
 
 ---
 
@@ -79,13 +71,14 @@ HealthCoach supports optional backup and sync via Google Drive's isolated `appDa
 Local development continues using standard `./gradlew` commands. Credentials and SDK configurations are kept strictly in `local.properties` (ignored by Git) without requiring Docker or remote CI secrets.
 
 #### Maintainer Action Items
-- [x] Configure `/local.properties` on your development machine:
+- [ ] Keep the existing OAuth entries in `/local.properties`; do not add new client IDs or secrets for folder sync:
   ```properties
   sdk.dir=/path/to/your/Android/Sdk
-  google.clientId.desktop=YOUR_DESKTOP_CLIENT_ID.apps.googleusercontent.com
-  google.clientSecret.desktop=YOUR_DESKTOP_CLIENT_SECRET
-  google.clientId.android=YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com
+  google.clientId.desktop=EXISTING_DESKTOP_CLIENT_ID.apps.googleusercontent.com
+  google.clientSecret.desktop=EXISTING_DESKTOP_CLIENT_SECRET
+  google.clientId.android=EXISTING_ANDROID_CLIENT_ID.apps.googleusercontent.com
   ```
+  These are the original property names. `shared/build.gradle.kts` uses these same values for native `drive.file` authorization; it does not read separate folder-sync client properties. Use an existing Android client registered for the package/signing identity of the build; the client ID does not replace that registration. The Desktop client secret is included in the distributed native app and is not a security boundary; keep it out of source control nonetheless. Keep `local.properties` out of version control.
 - [x] Verify local build and test suite:
   ```bash
   ./gradlew check
@@ -120,14 +113,16 @@ GitHub Actions workflows require permissions to publish release tags, create rel
 #### Maintainer Action Items
 - [x] **Workflow Permissions**: On GitHub, navigate to **Settings** → **Actions** → **General** → set **Workflow permissions** to **Read and write permissions**.
 - [x] **Configure GitHub Secrets** (**Settings** → **Secrets and variables** → **Actions** → **Secrets**):
-  - `RELEASE_KEYSTORE_BASE64`: Base64-encoded string of your `release.keystore` generated in Phase 1. Generate it in your terminal via `base64 -w 0 release.keystore` (Linux) or `base64 -i release.keystore` (macOS) and paste the resulting string.
-  - `RELEASE_KEYSTORE_PASSWORD`: Keystore password you entered during `keytool -genkeypair` in Phase 1 (at the `Enter keystore password:` prompt).
-  - `RELEASE_KEY_ALIAS`: Key alias defined by the `-alias` flag in Phase 1 (`healthcoach`).
-  - `RELEASE_KEY_PASSWORD`: Key password (identical to your `RELEASE_KEYSTORE_PASSWORD` for modern PKCS12 keystores created in Phase 1).
-- [x] **Configure GitHub Variables** (**Settings** → **Secrets and variables** → **Actions** → **Variables**):
-  - `GOOGLE_CLIENT_ID_DESKTOP`: Desktop OAuth Client ID from Google Cloud Console (created in Phase 1 / saved in `local.properties`).
-  - `GOOGLE_CLIENT_SECRET_DESKTOP`: Desktop OAuth Client Secret from Google Cloud Console (created in Phase 1 / saved in `local.properties`).
-  - `GOOGLE_CLIENT_ID_ANDROID`: Android OAuth Client ID from Google Cloud Console (created in Phase 1 / saved in `local.properties`).
+  - `RELEASE_KEYSTORE_BASE64`: Base64-encoded Android release keystore used by release builds. Generate the value with `base64 -w 0 release.keystore` on Linux or `base64 -i release.keystore` on macOS.
+  - `RELEASE_KEYSTORE_PASSWORD`: Password for that keystore.
+  - `RELEASE_KEY_ALIAS`: Alias of the release key (the Gradle default is `healthcoach` if no value is supplied).
+  - `RELEASE_KEY_PASSWORD`: Password for that key alias.
+  These Android signing values are separate from Google OAuth. Phase 1 covers OAuth clients only; use the certificate that actually signs the direct-release APK when registering its Android OAuth client.
+- [x] **Reuse the existing Google OAuth Actions Variables** (**Settings** → **Secrets and variables** → **Actions** → **Variables**):
+  - `GOOGLE_CLIENT_ID_DESKTOP`: Existing Desktop OAuth client ID.
+  - `GOOGLE_CLIENT_SECRET_DESKTOP`: Existing Desktop client secret value, already consumed from Variables by the prior workflows.
+  - `GOOGLE_CLIENT_ID_ANDROID`: Existing Android OAuth client ID used by release workflows.
+  No new `*_DRIVE_FILE` Variables or Secrets are needed. Android client IDs are configuration values, not secrets. The workflows use these original names, and Gradle maps them to the folder-sync authorization configuration. The Desktop client secret is extractable from a distributed native application, so it is not a security boundary. The native folder flow uses `drive.file`; no Picker API key is required.
 - [x] **Enable GitHub Pages**: In repository **Settings** → **Pages**, select **Deploy from a branch** (`main` / `/docs` folder).
 
 ---
@@ -175,7 +170,7 @@ HealthCoach is prepared for distribution via official application catalogs: the 
   - **Data Safety Form**: Declare "No data collected / No data shared".
   - **Health App Declarations**: Declare health tracking (weight, blood pressure, nutrition).
 - [ ] Upload initial signed `.aab` (from Phase 5 release) to **Internal Testing** track to activate Play App Signing.
-- [ ] **CRITICAL**: Go to **Setup** → **App Integrity**, copy the **App signing key certificate SHA-1**, and create a 3rd Android OAuth Client ID in Google Cloud Console.
+- [ ] After Play App Signing is active, go to **Setup → App integrity** and copy the **App signing key certificate SHA-1**. Compare it with the direct-release SHA-1 from Phase 1 and verify that an existing Android OAuth registration matches the Play package/SHA-1 pair. Do not assume the direct-release and Play signing fingerprints are interchangeable. The Play workflow uses the existing `GOOGLE_CLIENT_ID_ANDROID` Actions Variable; its value does not replace the package/SHA-1 registration.
 - [ ] Enable **Google Play Developer API** in Google Cloud, create a Service Account with Release Manager permissions, download JSON key, and add to GitHub Secrets as `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`.
 - [ ] Add Google Play badge to `docs/index.html` and version shield to `README.md`.
 
@@ -208,19 +203,16 @@ Use this quick checklist to track all manual setup tasks across platforms:
 
 ### 📋 Initial Setup & Credentials
 - [x] Approve sample Medical & Health Disclaimer text.
-- [x] Create Google Cloud project `HealthCoach Sync` and enable Google Drive API.
-- [x] Configure OAuth Consent screen (`drive.appdata` scope, add personal test user).
-- [x] Create Desktop OAuth Client ID in Google Cloud.
-- [x] Create Android OAuth Client ID for local debug keystore SHA-1.
-- [x] Generate production `release.keystore` and create Android OAuth Client ID for release SHA-1.
-- [x] Fill in `/local.properties` for local builds.
+- [ ] Select the existing Google Cloud project `HealthCoach Sync`, confirm Google Drive API and `drive.file`, and verify/reuse the existing Desktop and Android OAuth clients in Phase 1.
+- [ ] Confirm the existing Android clients match the debug, direct-release, and (if its SHA-1 differs) Play App Signing package/certificate pairs; do not create replacement clients as part of this setup.
+- [ ] Keep the existing OAuth entries in `/local.properties` as described in Phase 2; no `driveFile` overrides are required.
 - [x] Enable GitHub Actions read/write permissions in repository settings.
-- [x] Add GitHub Secrets (`RELEASE_KEYSTORE_BASE64`, passwords) and Variables (`GOOGLE_CLIENT_ID_*`).
+- [x] Reuse the existing `GOOGLE_CLIENT_ID_DESKTOP`, `GOOGLE_CLIENT_SECRET_DESKTOP`, and `GOOGLE_CLIENT_ID_ANDROID` GitHub Actions Variables in Phase 4; do not add new suffixed credentials.
 - [x] Enable GitHub Pages in repository settings.
 
 ### 📋 App Store Onboarding (Post Initial Release)
 - [ ] Register Google Play Developer account ($25 fee) and fill in store listing details.
-- [ ] Upload initial `.aab` to Google Play Console and copy **App signing key certificate SHA-1** into Google Cloud Console.
+- [ ] Upload the initial `.aab` to Google Play Console to activate Play App Signing, then compare its **App signing key certificate SHA-1** with the direct-release certificate and follow the separate-registration instructions in Phase 7.
 - [ ] Create Google Play API Service Account and add `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` secret to GitHub.
 - [ ] Submit Flathub onboarding PR to `flathub/flathub` and add `FLATHUB_DEPLOY_KEY` secret.
 - [ ] Add store badges to `docs/index.html` and store shields to `README.md`.

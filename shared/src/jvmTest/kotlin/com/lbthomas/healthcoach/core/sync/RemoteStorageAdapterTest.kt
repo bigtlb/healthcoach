@@ -81,6 +81,23 @@ class RemoteStorageAdapterTest {
     }
 
     @Test
+    fun testLocalFolderAdapterCreatesVerifiedVersionedSchemaBackup() = runBlocking {
+        val adapter = LocalFolderAdapter(basePath = testBaseDir.absolutePath)
+        val sourceFile = File(testBaseDir, "schema-six.db").apply { writeText("original schema six database") }
+        val remoteFileName = "healthcoach.db"
+        assertTrue(adapter.uploadFile(sourceFile.absolutePath, remoteFileName))
+        val metadata = adapter.getFileMetadata(remoteFileName)!!
+
+        assertTrue(adapter.createSchemaBackup(remoteFileName, 6L, metadata.sha256Hash))
+        val backups = adapter.targetDirectory.let(::File).listFiles()
+            .orEmpty()
+            .filter { it.name.startsWith("$remoteFileName.schema-6.backup-") }
+        assertEquals(1, backups.size)
+        assertEquals(sourceFile.readText(), backups.single().readText())
+        assertFalse(adapter.createSchemaBackup(remoteFileName, 6L, "stale-hash"))
+    }
+
+    @Test
     fun testLocalFolderAdapterOptimisticConcurrencyControl() = runBlocking {
         val adapter = LocalFolderAdapter(basePath = testBaseDir.absolutePath)
 
@@ -130,7 +147,7 @@ class RemoteStorageAdapterTest {
 
         assertEquals(SyncProviderType.GOOGLE_DRIVE, adapter.providerType)
         assertNotNull(adapter.securityNotice)
-        assertTrue(adapter.securityNotice.contains("appDataFolder"))
+        assertTrue(adapter.securityNotice.contains("visible My Drive folder"))
         assertTrue(adapter.authState.value is AuthState.Authenticated)
 
         // Disconnect
@@ -159,8 +176,8 @@ class RemoteStorageAdapterTest {
             accessToken = "gdt_mock_token_123"
         )
 
-        // Verify targetDirectory uses /appDataFolder
-        val expectedTargetDir = File(testBaseDir, "appDataFolder").absolutePath
+        // Verify targetDirectory uses the configured visible folder name
+        val expectedTargetDir = File(testBaseDir, "HealthCoach").absolutePath
         assertEquals(expectedTargetDir, adapter.targetDirectory)
 
         val testFile = File(testBaseDir, "source_gdrive.db")
@@ -200,11 +217,11 @@ class RemoteStorageAdapterTest {
         )
 
         val fileName = "healthcoach.db"
-        val appDataDir = File(testBaseDir, "appDataFolder")
-        appDataDir.mkdirs()
+        val driveFolder = File(testBaseDir, "HealthCoach")
+        driveFolder.mkdirs()
 
         // Place legacy uncompressed .db file
-        val legacyRemoteFile = File(appDataDir, fileName)
+        val legacyRemoteFile = File(driveFolder, fileName)
         val legacyContent = "Legacy uncompressed SQLite database snapshot payload content"
         legacyRemoteFile.writeText(legacyContent)
 
@@ -232,7 +249,7 @@ class RemoteStorageAdapterTest {
         )
         assertTrue(uploadRes)
 
-        val newGzFile = File(appDataDir, "$fileName.gz")
+        val newGzFile = File(driveFolder, "$fileName.gz")
         assertTrue(newGzFile.exists())
         assertTrue(FileUtils.isGzipFile(newGzFile.absolutePath))
         assertFalse(legacyRemoteFile.exists()) // Legacy uncompressed file cleaned up
@@ -268,7 +285,8 @@ class RemoteStorageAdapterTest {
 
     @Test
     fun testGoogleDriveStorageAdapterConstants() {
-        assertEquals("https://www.googleapis.com/auth/drive.appdata", GoogleDriveStorageAdapter.SCOPE_DRIVE_APPDATA)
+        val adapter = GoogleDriveStorageAdapter()
+        assertEquals(listOf("https://www.googleapis.com/auth/drive.file"), adapter.scopes)
         assertEquals("https://www.googleapis.com/drive/v3/files", GoogleDriveStorageAdapter.API_BASE_URL)
         assertEquals("https://www.googleapis.com/upload/drive/v3/files", GoogleDriveStorageAdapter.UPLOAD_BASE_URL)
     }

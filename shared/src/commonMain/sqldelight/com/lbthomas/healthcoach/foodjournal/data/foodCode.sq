@@ -1,0 +1,41 @@
+CREATE TABLE foodCode (
+    id TEXT PRIMARY KEY NOT NULL,
+    foodItemId TEXT NOT NULL REFERENCES foodItem(id) ON DELETE CASCADE,
+    value TEXT NOT NULL UNIQUE,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX foodCode_foodItemId_value_idx ON foodCode(foodItemId, value);
+
+insert:
+INSERT INTO foodCode (id, foodItemId, value, updated_at)
+VALUES (?, ?, ?, ?);
+
+update:
+UPDATE foodCode
+SET foodItemId = ?, value = ?, updated_at = ?
+WHERE id = ?;
+
+delete:
+DELETE FROM foodCode
+WHERE id = ?;
+
+deleteByFoodItemId:
+DELETE FROM foodCode
+WHERE foodItemId = ?;
+
+selectAll:
+SELECT *
+FROM foodCode
+ORDER BY value ASC;
+
+selectByFoodItemId:
+SELECT *
+FROM foodCode
+WHERE foodItemId = ?
+ORDER BY value ASC;
+
+selectByValue:
+SELECT *
+FROM foodCode
+WHERE value = ?;

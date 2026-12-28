@@ -1,0 +1,13 @@
+{
+  "generatedFor": "v0.10.0",
+  "currentSchemaVersion": 6,
+  "releases": [
+    {
+      "release": "v0.9.1",
+      "schemaVersion": 6,
+      "schemaChanges": [
+        "Initial released schema (version 6)."
+      ]
+    }
+  ]
+}

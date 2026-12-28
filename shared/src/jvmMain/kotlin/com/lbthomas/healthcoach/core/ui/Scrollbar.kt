@@ -10,15 +10,18 @@ import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 
 @Composable
 actual fun VerticalScrollbarBox(
     state: LazyListState,
     modifier: Modifier,
+    fadeColor: Color,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
         content()
+        VerticalScrollFadeOverlay(state.canScrollForward, fadeColor)
 
         DesktopVerticalScrollbar(
             adapter = rememberScrollbarAdapter(state),
@@ -33,10 +36,12 @@ actual fun VerticalScrollbarBox(
 actual fun VerticalScrollbarBox(
     state: ScrollState,
     modifier: Modifier,
+    fadeColor: Color,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(modifier = modifier) {
         content()
+        VerticalScrollFadeOverlay(state.canScrollForward, fadeColor)
 
         DesktopVerticalScrollbar(
             adapter = rememberScrollbarAdapter(state),

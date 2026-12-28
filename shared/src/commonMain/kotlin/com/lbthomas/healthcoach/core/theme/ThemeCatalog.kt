@@ -4,7 +4,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import co.touchlab.kermit.Logger
 import healthcoach.shared.generated.resources.Res
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 
 private const val THEME_RESOURCE_DIRECTORY = "files/themes"

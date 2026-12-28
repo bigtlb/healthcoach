@@ -1,7 +1,6 @@
 package com.lbthomas.healthcoach.features.profile.data
 
 import com.lbthomas.healthcoach.core.enums.WeightUnit
-import com.lbthomas.healthcoach.core.utils.displayDate
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
