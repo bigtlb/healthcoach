@@ -352,7 +352,7 @@ class DatabaseMigrationTest {
         val replacedCode = firstDb.foodCodeQueries.selectByValue("000111222333").executeAsOne()
         assertEquals(replacement.id, replacedCode.foodItemId)
         assertEquals(manualFoodId, firstDb.foodCodeQueries.selectByValue("4069365759479").executeAsOne().foodItemId)
-        assertEquals(8, firstDb.foodCodeQueries.selectAll().executeAsList().size)
+        assertEquals(seedCounts.foodCodes + 2, firstDb.foodCodeQueries.selectAll().executeAsList().size)
 
         val conflicts = firstDb.foodCodeConflictQueries.selectByValue("000123456789").executeAsList()
         assertEquals(setOf("food-duplicate-a", "food-duplicate-b"), conflicts.map { it.foodItemId }.toSet())

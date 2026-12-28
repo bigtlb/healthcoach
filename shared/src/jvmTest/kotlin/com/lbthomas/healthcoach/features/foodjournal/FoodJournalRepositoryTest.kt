@@ -122,15 +122,15 @@ class FoodJournalRepositoryTest {
             .single { it.name == "Sausage, Egg & Cheese Croissant Sandwich" }
         val food = repository.loadFoodItemDetails(replacement.id)!!
         val originalServing = food.portions.single { it.id == food.defaultPortionId }
+        val originalServingCalories = originalServing.nutrients.single {
+            it.nutrientTypeId == DefaultNutrientData.ENERGY_TYPE_ID
+        }
 
         assertEquals("Serving", originalServing.label)
         assertEquals(1.0, originalServing.quantity)
         assertEquals("Each", originalServing.foodUnitName)
-        assertEquals(490.0, originalServing.nutrients.single { it.nutrientTypeId == DefaultNutrientData.ENERGY_TYPE_ID }.value)
-        assertEquals(
-            DefaultNutrientData.BUILT_IN_PROVENANCE_ID,
-            originalServing.nutrients.single().provenanceId
-        )
+        assertEquals(490.0, originalServingCalories.value)
+        assertEquals(DefaultNutrientData.BUILT_IN_PROVENANCE_ID, originalServingCalories.provenanceId)
         assertTrue(food.portions.any { portion ->
             portion.id != originalServing.id && portion.label == "100g" && portion.nutrients.any {
                 it.nutrientTypeId == DefaultNutrientData.ENERGY_TYPE_ID

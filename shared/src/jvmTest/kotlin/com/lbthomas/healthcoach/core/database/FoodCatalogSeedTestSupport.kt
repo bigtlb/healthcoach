@@ -7,7 +7,8 @@ import app.cash.sqldelight.db.SqlDriver
 internal data class FoodCatalogSeedCounts(
     val foods: Int,
     val portions: Int,
-    val nutrients: Int
+    val nutrients: Int,
+    val foodCodes: Int
 )
 
 internal fun DriverFactory.bundledFoodCatalogCounts(): FoodCatalogSeedCounts {
@@ -16,7 +17,8 @@ internal fun DriverFactory.bundledFoodCatalogCounts(): FoodCatalogSeedCounts {
         FoodCatalogSeedCounts(
             foods = seedDriver.countRows("foodItem"),
             portions = seedDriver.countRows("foodPortion"),
-            nutrients = seedDriver.countRows("foodNutrient")
+            nutrients = seedDriver.countRows("foodNutrient"),
+            foodCodes = seedDriver.countRows("foodCode")
         )
     } finally {
         seedDriver.close()
