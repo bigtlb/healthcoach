@@ -45,6 +45,14 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.11.3" date="2026-12-28">
+            <description>
+                <ul>
+                    <li>test(database): derive food code counts from bundled seed data</li>
+                    <li>fix(food): harden portion sync and seed imports</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.11.2" date="2026-12-28">
             <description>
                 <ul>
@@ -56,13 +64,6 @@
             <description>
                 <ul>
                     <li>fix(android): keep ML Kit code scanner classes in release builds</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.11.0" date="2026-12-28">
-            <description>
-                <ul>
-                    <li>feat: expand food journaling and harden cross-platform sync - Normalize food portions and nutrients; keep meal calories as saved snapshots and project other nutrients from current catalog data. - Add catalog seed merging, barcode scanning/local-code matching, and food-journal nutrition UI.   - Future seed updates won't keep growing the repo, just replacing the seed DB and reapplying. - Support user-selected Google Drive folders and safely clean up sync staging and baseline-cache files. - Track the remaining barcode lookup and attach-code flows in #70; retire the post-release survey proposal. Closes #17 Closes #20 Closes #19 Closes #69 Closes #46</li>
                 </ul>
             </description>
         </release>
