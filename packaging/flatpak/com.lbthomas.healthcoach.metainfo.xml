@@ -45,6 +45,16 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.11.4" date="2026-12-28">
+            <description>
+                <ul>
+                    <li>build(android): use compile SDK 37.1 (#74)</li>
+                    <li>chore(deps)(deps): bump the kotlin-ecosystem group with 8 updates (#72)</li>
+                    <li>chore(deps)(deps): bump the compose-multiplatform group with 7 updates (#71)</li>
+                    <li>chore(deps)(deps): bump androidx.core:core-ktx (#73)</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.11.3" date="2026-12-28">
             <description>
                 <ul>
@@ -57,13 +67,6 @@
             <description>
                 <ul>
                     <li>fix(android): mark portrait screen support optional</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.11.1" date="2026-12-28">
-            <description>
-                <ul>
-                    <li>fix(android): keep ML Kit code scanner classes in release builds</li>
                 </ul>
             </description>
         </release>
