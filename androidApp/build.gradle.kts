@@ -27,7 +27,11 @@ val appVersionCode = (rootProject.extra["appVersionCode"] as? Int) ?: 1
 
 android {
     namespace = "com.lbthomas.healthcoach"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.compileSdk.get().toInt()) {
+            minorApiLevel = 1
+        }
+    }
 
     val releaseKeystorePath = (findProperty("RELEASE_KEYSTORE_FILE") as? String)
         ?: System.getenv("RELEASE_KEYSTORE_FILE")
