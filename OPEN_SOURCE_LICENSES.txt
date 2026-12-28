@@ -7,9 +7,9 @@ Author: Thomas Baker
 Repository: https://github.com/bigtlb/healthcoach
 License: Apache License, Version 2.0 (see LICENSE file)
 
-HealthCoach incorporates open-source libraries, components, and font assets.
-This file contains the required attribution notices and licenses for all
-third-party software included in or distributed with this application.
+HealthCoach incorporates open-source libraries, components, font assets, and
+data sources. This file contains attribution notices and license information
+for software and data included in the application.
 
 ================================================================================
 TABLE OF THIRD-PARTY COMPONENTS
@@ -85,8 +85,10 @@ THIRD-PARTY NOTICES & COPYRIGHT STATEMENTS
     Licensed under the SIL Open Font License, Version 1.1.
 
 13. USDA FoodData Central
-    Nutritional reference data provided in part by the U.S. Department of Agriculture,
-    Agricultural Research Service. FoodData Central (https://fdc.nal.usda.gov).
+    The built-in food seed includes data from USDA FoodData Central SR Legacy and
+    the Food and Nutrient Database for Dietary Studies (FNDDS). Source: U.S.
+    Department of Agriculture, Agricultural Research Service,
+    FoodData Central (https://fdc.nal.usda.gov).
     Published as a work of the United States Government (Public Domain under 17 U.S.C. § 105).
 
 ================================================================================

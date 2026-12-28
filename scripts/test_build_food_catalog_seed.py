@@ -9,14 +9,43 @@ import build_food_catalog_seed as seed
 
 
 class BuildFoodCatalogSeedTest(unittest.TestCase):
+    def test_build_advances_seed_version_only_when_generated_seed_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_path = root / "source.db"
+            output_path = root / "food-catalog-seed.db.gz"
+            version_path = root / "FoodCatalogSeedImporter.kt"
+            version_path.write_text(
+                "internal const val FOOD_CATALOG_SEED_VERSION = 2L\n",
+                encoding="utf-8",
+            )
+            self.create_source_database(source_path)
+
+            seed.build(source_path, [output_path], version_file=version_path)
+            self.assertEqual(3, seed.read_seed_version(version_path))
+
+            seed.build(source_path, [output_path], version_file=version_path)
+            self.assertEqual(3, seed.read_seed_version(version_path))
+
+            with closing(sqlite3.connect(source_path)) as connection:
+                connection.execute("UPDATE foodItem SET name = 'Updated item' WHERE id = 'food-manual'")
+                connection.commit()
+            seed.build(source_path, [output_path], version_file=version_path)
+            self.assertEqual(4, seed.read_seed_version(version_path))
+
     def test_seed_contains_only_catalog_tables_and_preserves_rows(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source_path = root / "source.db"
             output_path = root / "food-catalog-seed.db.gz"
+            version_path = root / "FoodCatalogSeedImporter.kt"
+            version_path.write_text(
+                "internal const val FOOD_CATALOG_SEED_VERSION = 2L\n",
+                encoding="utf-8",
+            )
             self.create_source_database(source_path)
 
-            counts = seed.build(source_path, [output_path])
+            counts = seed.build(source_path, [output_path], version_file=version_path)
 
             self.assertEqual(1, counts["foodItem"])
             self.assertEqual(2, counts["foodPortion"])
@@ -42,6 +71,47 @@ class BuildFoodCatalogSeedTest(unittest.TestCase):
                     connection.execute("SELECT * FROM foodCode").fetchone(),
                 )
                 self.assertEqual([], connection.execute("PRAGMA foreign_key_check").fetchall())
+
+    def test_build_flattens_nested_portion_basis_without_changing_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_path = root / "source.db"
+            output_path = root / "food-catalog-seed.db.gz"
+            version_path = root / "FoodCatalogSeedImporter.kt"
+            version_path.write_text(
+                "internal const val FOOD_CATALOG_SEED_VERSION = 2L\n",
+                encoding="utf-8",
+            )
+            self.create_source_database(source_path)
+            with closing(sqlite3.connect(source_path)) as connection:
+                connection.execute(
+                    """
+                    INSERT INTO foodPortion
+                    VALUES ('portion-quarter', 'food-manual', 'Quarter', 0.25, 'unit-each', 'portion-half', 0.5, 42)
+                    """
+                )
+                connection.commit()
+
+            seed.build(source_path, [output_path], version_file=version_path)
+
+            unpacked_path = root / "unpacked.db"
+            with gzip.open(output_path, "rb") as compressed, unpacked_path.open("wb") as unpacked:
+                unpacked.write(compressed.read())
+            with closing(sqlite3.connect(unpacked_path)) as connection:
+                self.assertEqual(
+                    ("portion-serving", 0.25),
+                    connection.execute(
+                        "SELECT basisPortionId, multiplier FROM foodPortion WHERE id = 'portion-quarter'"
+                    ).fetchone(),
+                )
+
+            with closing(sqlite3.connect(source_path)) as connection:
+                self.assertEqual(
+                    ("portion-half", 0.5),
+                    connection.execute(
+                        "SELECT basisPortionId, multiplier FROM foodPortion WHERE id = 'portion-quarter'"
+                    ).fetchone(),
+                )
 
     def test_removes_only_the_full_database_snapshot_from_migration(self):
         with tempfile.TemporaryDirectory() as directory:

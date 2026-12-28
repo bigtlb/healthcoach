@@ -11,6 +11,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.lbthomas.healthcoach.core.enums.MealTime
+import com.lbthomas.healthcoach.core.isDebugBuild
 import com.lbthomas.healthcoach.core.ui.DeleteConfirmationDialog
 import com.lbthomas.healthcoach.core.ui.onDialogKeyEvents
 import com.lbthomas.healthcoach.core.utils.today
@@ -18,6 +19,7 @@ import com.lbthomas.healthcoach.features.foodjournal.FoodJournalViewModel
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodCodeData
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemData
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummary
+import com.lbthomas.healthcoach.features.foodjournal.data.nextFoodItemId
 import com.lbthomas.healthcoach.features.foodjournal.data.findUniqueFoodItemByExactCode
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.*
 import com.lbthomas.healthcoach.features.foodjournal.ui.search.FoodSearchHeader
@@ -45,6 +47,7 @@ fun FoodSearchDialog(
     val availableUnits by viewModel.foodUnits.collectAsState()
     val portionLabelSuggestions by viewModel.portionLabelSuggestions.collectAsState()
     val availableNutrients by viewModel.nutrientTypes.collectAsState()
+    val showDebugFoodNavigation = isDebugBuild()
 
     var selectedFoodForPortion by remember { mutableStateOf<FoodItemData?>(null) }
     var editingFoodItem by remember { mutableStateOf<FoodItemData?>(null) }
@@ -107,6 +110,20 @@ fun FoodSearchDialog(
     }
     val filteredAllFoods = remember(allFoods, searchQuery) {
         if (searchQuery.isBlank()) allFoods else allFoods.filter { it.matchesQuery(searchQuery) }
+    }
+    val foodReviewSequence = remember(
+        isSearchSubmitted,
+        searchResults,
+        filteredRecentFoods,
+        filteredFrequentFoods,
+        filteredAllFoods
+    ) {
+        val displayedFoods = if (isSearchSubmitted) {
+            searchResults.map { it.foodItem }
+        } else {
+            filteredRecentFoods + filteredFrequentFoods + filteredAllFoods
+        }
+        displayedFoods.distinctBy { it.id }
     }
 
     val searchFocusRequester = remember { FocusRequester() }
@@ -223,6 +240,19 @@ fun FoodSearchDialog(
 
     // Edit Master Food Dialog
     editingFoodItem?.let { itemToEdit ->
+        val nextFoodId = nextFoodItemId(foodReviewSequence, itemToEdit.id)
+        val onNextFood: ((FoodItemData) -> Unit)? = nextFoodId
+            ?.takeIf { showDebugFoodNavigation }
+            ?.let { nextId ->
+                { updatedItem ->
+                    viewModel.updateFoodItem(updatedItem)
+                    if (selectedFoodForPortion?.id == updatedItem.id) {
+                        selectedFoodForPortion = updatedItem
+                    }
+                    editingFoodItem = null
+                    loadFoodEditor(nextId) { editingFoodItem = it }
+                }
+            }
         FoodItemEditorDialog(
             foodItem = itemToEdit,
             availableUnits = availableUnits,
@@ -233,6 +263,7 @@ fun FoodSearchDialog(
             onResolveCodeConflict = { value ->
                 viewModel.resolveLegacyFoodCodeConflict(value, itemToEdit.id)
             },
+            onNext = onNextFood,
             onConfirm = { updatedItem ->
                 if (updatedItem.id.isEmpty()) {
                     val newId = viewModel.addFoodItem(updatedItem)

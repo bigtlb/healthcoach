@@ -146,6 +146,87 @@ class FoodEditorInputTest {
     }
 
     @Test
+    fun makeReferenceCreatesHundredGramBasisAndPreservesCurrentPortionNutrition() {
+        val current = FoodPortionDraft(
+            id = "portion-current",
+            label = "Serving",
+            quantityText = "50",
+            foodUnitId = "unit-grams",
+            foodUnitName = "grams",
+            basisPortionId = null,
+            multiplierText = "",
+            nutrientInputs = mapOf("nutrient-energy" to "120", "nutrient-protein" to "6")
+        )
+
+        assertTrue(canMakeFoodPortionReference(current, listOf(current)))
+        val updatedPortions = makeFoodPortionReference(current, listOf(current), "portion-reference")!!
+        val updatedCurrent = updatedPortions.first { it.id == current.id }
+        val reference = updatedPortions.first { it.id == "portion-reference" }
+
+        assertEquals("100 g", reference.label)
+        assertEquals("100", reference.quantityText)
+        assertEquals(mapOf("nutrient-energy" to "240", "nutrient-protein" to "12"), reference.nutrientInputs)
+        assertEquals(reference.id, updatedCurrent.basisPortionId)
+        assertEquals("0.5", updatedCurrent.multiplierText)
+        assertTrue(updatedCurrent.nutrientInputs.isEmpty())
+        assertEquals(
+            mapOf("nutrient-energy" to 120.0, "nutrient-protein" to 6.0),
+            foodPortionDraftNutrients(updatedCurrent, updatedPortions)
+        )
+    }
+
+    @Test
+    fun makeReferenceRoundsProjectedNutrientsToTwoDecimalPlaces() {
+        val current = FoodPortionDraft(
+            id = "portion-current",
+            label = "Serving",
+            quantityText = "3",
+            foodUnitId = "unit-grams",
+            foodUnitName = "grams",
+            basisPortionId = null,
+            multiplierText = "",
+            nutrientInputs = mapOf("nutrient-energy" to "10", "nutrient-protein" to "1")
+        )
+
+        val reference = makeFoodPortionReference(current, listOf(current), "portion-reference")!!
+            .first { it.id == "portion-reference" }
+
+        assertEquals(
+            mapOf("nutrient-energy" to "333.33", "nutrient-protein" to "33.33"),
+            reference.nutrientInputs
+        )
+    }
+
+    @Test
+    fun makeReferenceRequiresGramQuantityAndNoExistingReferenceOrDependents() {
+        val current = FoodPortionDraft(
+            id = "portion-current",
+            label = "Serving",
+            quantityText = "50",
+            foodUnitId = "unit-grams",
+            foodUnitName = "grams",
+            basisPortionId = null,
+            multiplierText = "",
+            nutrientInputs = mapOf("nutrient-energy" to "120")
+        )
+
+        assertFalse(canMakeFoodPortionReference(current.copy(foodUnitName = "Cup"), listOf(current)))
+        assertFalse(canMakeFoodPortionReference(current.copy(quantityText = "0"), listOf(current)))
+        assertFalse(
+            canMakeFoodPortionReference(
+                current,
+                listOf(current, current.copy(id = "existing-reference", quantityText = "100"))
+            )
+        )
+        assertFalse(
+            canMakeFoodPortionReference(
+                current,
+                listOf(current, newFoodPortionDraft("dependent", basisPortionId = current.id))
+            )
+        )
+    }
+
+    @Test
     fun duplicateCodesAreRejectedOnlyWhenOwnedByAnotherFood() {
         val existingCodes = listOf(
             FoodCodeData("code-a", "food-a", "000123", 100L),

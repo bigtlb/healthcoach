@@ -6,7 +6,8 @@ import app.cash.sqldelight.db.SqlPreparedStatement
 import app.cash.sqldelight.db.SqlDriver
 import com.lbthomas.healthcoach.Database
 
-internal const val FOOD_CATALOG_SEED_VERSION = 1L
+// Increment when the bundled food catalog seed changes, even if the database schema does not.
+internal const val FOOD_CATALOG_SEED_VERSION = 3L
 
 private val FOOD_CATALOG_TABLES = listOf(
     SeedTable("foodUnit", "id"),

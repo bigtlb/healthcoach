@@ -116,7 +116,7 @@ object DefaultNutrientData {
     )
 
     val PortionLabels = listOf(
-        "Serving", "Each", "Slice", "Piece", "Package", "Container", "Bar", "Cup", "Bottle", "Can",
+        "Serving", "Each", "Slice", "Piece", "Package", "Container", "Bar", "Cup", "Bottle", "Can", "100 g",
         "Scoop", "Tablespoon", "Teaspoon", "Whole", "Box", "Jar", "Packet", "Stick", "Clove",
         "Carton", "Cube", "Small", "Medium", "Large", "Extra Large", "Mashed", "Pot", "Leaf", "Head"
     ).distinct()

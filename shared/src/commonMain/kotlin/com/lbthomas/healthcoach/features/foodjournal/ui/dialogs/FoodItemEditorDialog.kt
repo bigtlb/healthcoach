@@ -2,6 +2,7 @@ package com.lbthomas.healthcoach.features.foodjournal.ui.dialogs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -59,6 +60,7 @@ import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.FoodPortionNu
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.FoodPortionSelectionSection
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.appendScannedFoodCode
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.buildFoodItemDraft
+import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.makeFoodPortionReference
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.findDuplicateFoodCodes
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.foodPortionDraftNutrients
 import com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor.foodPortionOptionTitle
@@ -84,6 +86,7 @@ fun FoodItemEditorDialog(
     isWide: Boolean = false,
     onConfirm: (FoodItemData) -> Unit,
     onDismiss: () -> Unit,
+    onNext: ((FoodItemData) -> Unit)? = null,
     onResolveCodeConflict: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -171,9 +174,9 @@ fun FoodItemEditorDialog(
     val isValid = isNameValid && isCaloriesValid && isPortionsValid && isCodesValid
     val imeAction = if (isValid) ImeAction.Done else ImeAction.Next
 
-    fun confirmIfValid() {
-        if (!isNameValid || !isCaloriesValid || !isPortionsValid || !isCodesValid) return
-        val draft = buildFoodItemDraft(
+    fun buildCurrentDraft(): FoodItemData? {
+        if (!isNameValid || !isCaloriesValid || !isPortionsValid || !isCodesValid) return null
+        return buildFoodItemDraft(
             foodItem = foodItem,
             name = name,
             brand = brand,
@@ -184,8 +187,11 @@ fun FoodItemEditorDialog(
             defaultPortionId = defaultPortionId,
             availableUnits = availableUnits,
             availableNutrients = availableNutrients
-        ) ?: return
-        onConfirm(draft)
+        )
+    }
+
+    fun confirmIfValid() {
+        buildCurrentDraft()?.let(onConfirm)
     }
 
     val keyboardActions = KeyboardActions(
@@ -316,6 +322,11 @@ fun FoodItemEditorDialog(
                     onSelectPortion = { selectedPortionId = it },
                     onAddPortion = { showAddPortionDialog = true },
                     onMakeDefault = { defaultPortionId = it },
+                    onMakeReference = {
+                        makeFoodPortionReference(selectedPortion, portionDrafts, generateUuid())?.let {
+                            portionDrafts = it
+                        }
+                    },
                     onDeletePortion = { portionToDelete = it }
                 )
 
@@ -367,8 +378,19 @@ fun FoodItemEditorDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                onNext?.let { next ->
+                    TextButton(
+                        onClick = { buildCurrentDraft()?.let(next) },
+                        enabled = isValid,
+                        modifier = Modifier.testTag("next_food_item")
+                    ) {
+                        Text("Next")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         }
     )

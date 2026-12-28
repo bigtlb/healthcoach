@@ -221,6 +221,167 @@ class FoodJournalSyncTest {
     }
 
     @Test
+    fun testThreeWaySyncDoesNotRestoreDerivedPortionAfterBasisDeletion() {
+        listOf(dbBase, dbA, dbB).forEach { database ->
+            database.foodItemQueries.insert(
+                id = "food-portion-conflict",
+                name = "Food with portion conflict",
+                brand = null,
+                description = null,
+                defaultPortionId = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-basis-conflict",
+                foodItemId = "food-portion-conflict",
+                label = "Serving",
+                quantity = 1.0,
+                foodUnitId = "unit-each",
+                basisPortionId = null,
+                multiplier = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-derived-conflict",
+                foodItemId = "food-portion-conflict",
+                label = "Package",
+                quantity = 2.5,
+                foodUnitId = "unit-each",
+                basisPortionId = "portion-basis-conflict",
+                multiplier = 2.5,
+                updated_at = 100L
+            )
+        }
+
+        FoodPortionTableSyncHandler.delete(dbA, "portion-basis-conflict")
+        dbB.foodPortionQueries.update(
+            foodItemId = "food-portion-conflict",
+            label = "Edited package",
+            quantity = 2.5,
+            foodUnitId = "unit-each",
+            basisPortionId = "portion-basis-conflict",
+            multiplier = 2.5,
+            updated_at = 200L,
+            id = "portion-derived-conflict"
+        )
+
+        val stats = FoodPortionTableSyncHandler.threeWayMerge(dbBase, dbA, dbB)
+
+        assertEquals(1, stats.uploaded)
+        listOf(dbA, dbB).forEach { database ->
+            assertTrue(database.foodPortionQueries.selectByFoodItemId("food-portion-conflict")
+                .executeAsList().isEmpty())
+        }
+    }
+
+    @Test
+    fun testThreeWaySyncDoesNotCreateNestedPortionWhenBasisHasConcurrentDependent() {
+        listOf(dbBase, dbA, dbB).forEach { database ->
+            database.foodItemQueries.insert(
+                id = "food-nested-portion-conflict",
+                name = "Food with nested portion conflict",
+                brand = null,
+                description = null,
+                defaultPortionId = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-reference-conflict",
+                foodItemId = "food-nested-portion-conflict",
+                label = "100 g",
+                quantity = 100.0,
+                foodUnitId = "unit-each",
+                basisPortionId = null,
+                multiplier = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-serving-conflict",
+                foodItemId = "food-nested-portion-conflict",
+                label = "Serving",
+                quantity = 32.0,
+                foodUnitId = "unit-each",
+                basisPortionId = null,
+                multiplier = null,
+                updated_at = 100L
+            )
+            database.foodPortionQueries.insert(
+                id = "portion-package-conflict",
+                foodItemId = "food-nested-portion-conflict",
+                label = "Package",
+                quantity = 2.5,
+                foodUnitId = "unit-each",
+                basisPortionId = "portion-serving-conflict",
+                multiplier = 2.5,
+                updated_at = 100L
+            )
+        }
+
+        FoodPortionTableSyncHandler.delete(dbA, "portion-package-conflict")
+        dbA.foodPortionQueries.update(
+            foodItemId = "food-nested-portion-conflict",
+            label = "Serving",
+            quantity = 32.0,
+            foodUnitId = "unit-each",
+            basisPortionId = "portion-reference-conflict",
+            multiplier = 0.32,
+            updated_at = 200L,
+            id = "portion-serving-conflict"
+        )
+        dbB.foodPortionQueries.update(
+            foodItemId = "food-nested-portion-conflict",
+            label = "Edited package",
+            quantity = 2.5,
+            foodUnitId = "unit-each",
+            basisPortionId = "portion-serving-conflict",
+            multiplier = 2.5,
+            updated_at = 200L,
+            id = "portion-package-conflict"
+        )
+
+        FoodPortionTableSyncHandler.threeWayMerge(dbBase, dbA, dbB)
+
+        val localServing = dbA.foodPortionQueries.selectById("portion-serving-conflict").executeAsOne()
+        assertEquals("portion-reference-conflict", localServing.basisPortionId)
+        assertNull(dbA.foodPortionQueries.selectById("portion-package-conflict").executeAsOneOrNull())
+        val remoteServing = dbB.foodPortionQueries.selectById("portion-serving-conflict").executeAsOne()
+        assertNull(remoteServing.basisPortionId)
+        assertEquals(
+            "portion-serving-conflict",
+            dbB.foodPortionQueries.selectById("portion-package-conflict").executeAsOne().basisPortionId
+        )
+    }
+
+    @Test
+    fun testNutrientSyncDoesNotCopyNutrientsWithoutTheirPortion() {
+        dbA.foodItemQueries.insert(
+            id = "food-orphan-nutrient-sync",
+            name = "Food with nutrient",
+            brand = null,
+            description = null,
+            defaultPortionId = null,
+            updated_at = 100L
+        )
+        driverB.execute(null, "PRAGMA foreign_keys = OFF", 0, null)
+        dbB.foodNutrientQueries.insert(
+            id = "orphan-nutrient-sync",
+            foodPortionId = "missing-portion-sync",
+            nutrientTypeId = DefaultNutrientData.ENERGY_TYPE_ID,
+            nutrientUnitId = DefaultNutrientData.ENERGY_UNIT_ID,
+            value_ = 135.0,
+            provenanceId = DefaultNutrientData.USER_PROVENANCE_ID,
+            updated_at = 100L
+        )
+        driverB.execute(null, "PRAGMA foreign_keys = ON", 0, null)
+
+        FoodNutrientTableSyncHandler.unionMerge(dbA, dbB)
+
+        assertNull(dbA.foodNutrientQueries.selectAll().executeAsList().firstOrNull {
+            it.id == "orphan-nutrient-sync"
+        })
+    }
+
+    @Test
     fun testSyncDeletionOfFoodCascadesCatalogChildren() {
         listOf(dbA, dbB, dbBase).forEach { database ->
             database.foodItemQueries.insert(

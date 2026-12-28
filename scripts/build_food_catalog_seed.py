@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import filecmp
 import gzip
+import math
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -18,6 +21,10 @@ DEFAULT_OUTPUTS = (
     ROOT / "shared/src/jvmMain/resources/food-catalog-seed.db.gz",
     ROOT / "shared/src/androidMain/res/raw/food_catalog_seed.gz",
 )
+DEFAULT_SEED_VERSION_FILE = (
+    ROOT / "shared/src/commonMain/kotlin/com/lbthomas/healthcoach/core/database/FoodCatalogSeedImporter.kt"
+)
+SEED_VERSION_PATTERN = re.compile(r"(internal const val FOOD_CATALOG_SEED_VERSION = )(\d+)(L)")
 SNAPSHOT_START = "-- BEGIN GENERATED DATABASE FOOD SNAPSHOT"
 SNAPSHOT_END = "-- END GENERATED DATABASE FOOD SNAPSHOT"
 SEED_VERSION = 1
@@ -67,20 +74,72 @@ def _validate_catalog(connection: sqlite3.Connection) -> None:
         if missing_columns:
             raise ValueError(f"Source table {table} is missing columns: {', '.join(sorted(missing_columns))}")
 
-    chained_basis_count = connection.execute(
-        """
-        SELECT COUNT(*)
-        FROM foodPortion AS portion
-        JOIN foodPortion AS basis ON basis.id = portion.basisPortionId
-        WHERE basis.basisPortionId IS NOT NULL
-        """
-    ).fetchone()[0]
-    if chained_basis_count:
-        raise ValueError("The source contains portions derived from another derived portion.")
-
     violations = connection.execute("PRAGMA foreign_key_check").fetchall()
     if violations:
         raise ValueError(f"Source database contains foreign-key violations: {violations[:5]}")
+
+
+def _flatten_portion_basis_rows(rows: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    columns = TABLE_COLUMNS["foodPortion"]
+    id_index = columns.index("id")
+    food_item_index = columns.index("foodItemId")
+    basis_index = columns.index("basisPortionId")
+    multiplier_index = columns.index("multiplier")
+    rows_by_id = {row[id_index]: row for row in rows}
+    flattened_rows = []
+
+    for row in rows:
+        basis_id = row[basis_index]
+        if basis_id is None:
+            flattened_rows.append(row)
+            continue
+
+        portion_id = row[id_index]
+        food_item_id = row[food_item_index]
+        current_id = portion_id
+        current_basis_id = basis_id
+        multiplier = 1.0
+        visited: set[str] = set()
+        chain_length = 0
+
+        while current_basis_id is not None:
+            if current_id in visited:
+                raise ValueError(f"Cycle in portion basis chain involving portion {current_id}.")
+            visited.add(current_id)
+            current_row = rows_by_id.get(current_id)
+            if current_row is None:
+                raise ValueError(f"Portion basis chain references missing portion {current_id}.")
+            if current_row[food_item_index] != food_item_id:
+                raise ValueError(f"Portion basis chain for {portion_id} crosses food items.")
+
+            try:
+                current_multiplier = float(current_row[multiplier_index])
+            except (TypeError, ValueError):
+                current_multiplier = math.nan
+            if not math.isfinite(current_multiplier) or current_multiplier <= 0.0:
+                raise ValueError(f"Portion {current_id} has an invalid basis multiplier.")
+            multiplier *= current_multiplier
+            if not math.isfinite(multiplier) or multiplier <= 0.0:
+                raise ValueError(f"Portion basis multipliers for {portion_id} cannot be represented safely.")
+
+            current_id = current_basis_id
+            current_row = rows_by_id.get(current_id)
+            if current_row is None:
+                raise ValueError(f"Portion {portion_id} references missing basis portion {current_id}.")
+            if current_row[food_item_index] != food_item_id:
+                raise ValueError(f"Portion basis chain for {portion_id} crosses food items.")
+            current_basis_id = current_row[basis_index]
+            chain_length += 1
+
+        if chain_length > 1:
+            flattened_row = list(row)
+            flattened_row[basis_index] = current_id
+            flattened_row[multiplier_index] = multiplier
+            flattened_rows.append(tuple(flattened_row))
+        else:
+            flattened_rows.append(row)
+
+    return flattened_rows
 
 
 def _select_rows(connection: sqlite3.Connection, table: str, columns: Sequence[str]) -> list[tuple[Any, ...]]:
@@ -96,7 +155,8 @@ def _select_rows(connection: sqlite3.Connection, table: str, columns: Sequence[s
         order_by = "value, foodItemId"
     elif table == "nutrientType":
         order_by = "parentTypeId IS NOT NULL, displayOrder, id"
-    return connection.execute(f"SELECT {selected_columns} FROM {table} ORDER BY {order_by}").fetchall()
+    rows = connection.execute(f"SELECT {selected_columns} FROM {table} ORDER BY {order_by}").fetchall()
+    return _flatten_portion_basis_rows(rows) if table == "foodPortion" else rows
 
 
 def _create_seed_database(source: sqlite3.Connection, destination: Path) -> dict[str, int]:
@@ -141,6 +201,25 @@ def _write_gzip(source_path: Path, destination_path: Path) -> None:
             shutil.copyfileobj(source, archive)
 
 
+def read_seed_version(path: Path) -> int:
+    content = path.read_text(encoding="utf-8")
+    matches = list(SEED_VERSION_PATTERN.finditer(content))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one food catalog seed version in {path}.")
+    return int(matches[0].group(2))
+
+
+def update_seed_version(path: Path) -> int:
+    content = path.read_text(encoding="utf-8")
+    matches = list(SEED_VERSION_PATTERN.finditer(content))
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one food catalog seed version in {path}.")
+    new_version = int(matches[0].group(2)) + 1
+    updated_content = SEED_VERSION_PATTERN.sub(rf"\g<1>{new_version}\g<3>", content, count=1)
+    path.write_text(updated_content, encoding="utf-8")
+    return new_version
+
+
 def remove_migration_snapshot(path: Path) -> bool:
     content = path.read_text(encoding="utf-8")
     if SNAPSHOT_START not in content and SNAPSHOT_END not in content:
@@ -160,6 +239,7 @@ def build(
     database_path: Path,
     outputs: Sequence[Path] = DEFAULT_OUTPUTS,
     migration_path: Path | None = None,
+    version_file: Path = DEFAULT_SEED_VERSION_FILE,
 ) -> dict[str, int]:
     source_path = database_path.resolve()
     resolved_outputs = [output.resolve() for output in outputs]
@@ -167,18 +247,31 @@ def build(
         raise ValueError("At least one output path is required.")
     if source_path in resolved_outputs:
         raise ValueError("The seed output must not overwrite the source database.")
+    current_version = read_seed_version(version_file)
 
     for output in resolved_outputs:
         output.parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="food-catalog-seed-", dir=resolved_outputs[0].parent) as directory:
         raw_seed_path = Path(directory) / "food-catalog-seed.db"
+        compressed_seed_path = Path(directory) / "food-catalog-seed.db.gz"
         uri = source_path.as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as source:
             source.execute("PRAGMA query_only = ON")
             counts = _create_seed_database(source, raw_seed_path)
+        _write_gzip(raw_seed_path, compressed_seed_path)
+        seed_changed = any(
+            not output.exists() or not filecmp.cmp(compressed_seed_path, output, shallow=False)
+            for output in resolved_outputs
+        )
         for output in resolved_outputs:
-            _write_gzip(raw_seed_path, output)
+            shutil.copyfile(compressed_seed_path, output)
+
+        if seed_changed:
+            version = update_seed_version(version_file)
+            print(f"Updated food catalog seed version to {version} in {version_file}")
+        else:
+            print(f"Food catalog seed is unchanged; version remains {current_version}")
 
         if migration_path is not None:
             if remove_migration_snapshot(migration_path):

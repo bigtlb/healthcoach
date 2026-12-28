@@ -1,5 +1,6 @@
 package com.lbthomas.healthcoach.core
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
@@ -11,6 +12,10 @@ actual fun getPlatform(): Platform = Platform()
 
 @Composable
 actual fun getPlatformContext(): Any? = LocalContext.current
+
+@Composable
+actual fun isDebugBuild(): Boolean =
+    (LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
 actual fun getDefaultDeviceName(): String {
     val model = android.os.Build.MODEL

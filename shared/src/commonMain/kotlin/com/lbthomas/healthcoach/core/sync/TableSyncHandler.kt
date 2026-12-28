@@ -30,6 +30,20 @@ abstract class GenericTableSyncHandler<T : Any>(
     abstract fun update(database: Database, entity: T)
     abstract fun delete(database: Database, id: String)
 
+    protected open fun canApply(database: Database, entity: T): Boolean = true
+
+    private fun insertIfAllowed(database: Database, entity: T): Boolean {
+        if (!canApply(database, entity)) return false
+        insert(database, entity)
+        return true
+    }
+
+    private fun updateIfAllowed(database: Database, entity: T): Boolean {
+        if (!canApply(database, entity)) return false
+        update(database, entity)
+        return true
+    }
+
     override fun hasRecords(database: Database): Boolean = selectAll(database).any { getUpdatedAt(it) > 0L }
 
     override fun selectRecordCount(database: Database): Int = selectAll(database).count { getUpdatedAt(it) > 0L }
@@ -43,13 +57,11 @@ abstract class GenericTableSyncHandler<T : Any>(
                 val id = getId(record)
                 val existing = existingTarget[id]
                 if (existing == null) {
-                    insert(targetDb, record)
-                    if (getUpdatedAt(record) > 0L) {
+                    if (insertIfAllowed(targetDb, record) && getUpdatedAt(record) > 0L) {
                         downloaded++
                     }
                 } else if (existing != record && getUpdatedAt(record) > getUpdatedAt(existing)) {
-                    update(targetDb, record)
-                    if (getUpdatedAt(record) > 0L) {
+                    if (updateIfAllowed(targetDb, record) && getUpdatedAt(record) > 0L) {
                         downloaded++
                     }
                 }
@@ -76,19 +88,15 @@ abstract class GenericTableSyncHandler<T : Any>(
                         else -> r!!
                     }
                     if (l == null) {
-                        insert(localDb, winning)
-                        if (getUpdatedAt(winning) > 0L) downloaded++
+                        if (insertIfAllowed(localDb, winning) && getUpdatedAt(winning) > 0L) downloaded++
                     } else if (l != winning) {
-                        update(localDb, winning)
-                        if (getUpdatedAt(winning) > 0L) downloaded++
+                        if (updateIfAllowed(localDb, winning) && getUpdatedAt(winning) > 0L) downloaded++
                     }
 
                     if (r == null) {
-                        insert(remoteDb, winning)
-                        if (getUpdatedAt(winning) > 0L) uploaded++
+                        if (insertIfAllowed(remoteDb, winning) && getUpdatedAt(winning) > 0L) uploaded++
                     } else if (r != winning) {
-                        update(remoteDb, winning)
-                        if (getUpdatedAt(winning) > 0L) uploaded++
+                        if (updateIfAllowed(remoteDb, winning) && getUpdatedAt(winning) > 0L) uploaded++
                     }
                 }
             }
@@ -117,24 +125,20 @@ abstract class GenericTableSyncHandler<T : Any>(
 
                         // New row added on Local only
                         b == null && l != null && r == null -> {
-                            insert(remoteDb, l)
-                            uploaded++
+                            if (insertIfAllowed(remoteDb, l)) uploaded++
                         }
 
                         // New row added on Remote only
                         b == null && l == null && r != null -> {
-                            insert(localDb, r)
-                            downloaded++
+                            if (insertIfAllowed(localDb, r)) downloaded++
                         }
 
                         // Both sides added row independently with same ID -> LWW
                         b == null && l != null && r != null -> {
                             if (getUpdatedAt(l) >= getUpdatedAt(r)) {
-                                update(remoteDb, l)
-                                uploaded++
+                                if (updateIfAllowed(remoteDb, l)) uploaded++
                             } else {
-                                update(localDb, r)
-                                downloaded++
+                                if (updateIfAllowed(localDb, r)) downloaded++
                             }
                         }
 
@@ -145,20 +149,16 @@ abstract class GenericTableSyncHandler<T : Any>(
                                 l != null && r != null -> {
                                     if (l == b && r != b) {
                                         // Remote modified
-                                        update(localDb, r)
-                                        downloaded++
+                                        if (updateIfAllowed(localDb, r)) downloaded++
                                     } else if (r == b && l != b) {
                                         // Local modified
-                                        update(remoteDb, l)
-                                        uploaded++
+                                        if (updateIfAllowed(remoteDb, l)) uploaded++
                                     } else if (l != b && r != b) {
                                         // Conflict: both modified
                                         if (getUpdatedAt(l) >= getUpdatedAt(r)) {
-                                            update(remoteDb, l)
-                                            uploaded++
+                                            if (updateIfAllowed(remoteDb, l)) uploaded++
                                         } else {
-                                            update(localDb, r)
-                                            downloaded++
+                                            if (updateIfAllowed(localDb, r)) downloaded++
                                         }
                                     }
                                 }
@@ -173,8 +173,7 @@ abstract class GenericTableSyncHandler<T : Any>(
                                         // Remote edited concurrently
                                         if (getUpdatedAt(r) > getUpdatedAt(b)) {
                                             // Remote edit is newer than base snapshot -> restore on Local
-                                            insert(localDb, r)
-                                            downloaded++
+                                            if (insertIfAllowed(localDb, r)) downloaded++
                                         } else {
                                             // Local deletion wins -> delete on Remote
                                             delete(remoteDb, id)
@@ -193,8 +192,7 @@ abstract class GenericTableSyncHandler<T : Any>(
                                         // Local edited concurrently
                                         if (getUpdatedAt(l) > getUpdatedAt(b)) {
                                             // Local edit is newer than base snapshot -> restore on Remote
-                                            insert(remoteDb, l)
-                                            uploaded++
+                                            if (insertIfAllowed(remoteDb, l)) uploaded++
                                         } else {
                                             // Remote deletion wins -> delete on Local
                                             delete(localDb, id)

@@ -52,7 +52,7 @@ fun createDatabaseForDriver(
     val schemaVersion = Schema.version
     val schemaNeedsMigration = dbVersion < schemaVersion
     val seedImportRequired = dbVersion <= schemaVersion &&
-        (schemaNeedsMigration || getFoodCatalogSeedVersion(driver) < 1L)
+        (schemaNeedsMigration || getFoodCatalogSeedVersion(driver) < FOOD_CATALOG_SEED_VERSION)
     val seedPath = if (driverFactory != null && seedImportRequired) {
         driverFactory.getFoodCatalogSeedDatabasePath()
     } else {

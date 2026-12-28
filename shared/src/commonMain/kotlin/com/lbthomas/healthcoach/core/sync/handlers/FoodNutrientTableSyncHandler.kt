@@ -11,6 +11,9 @@ object FoodNutrientTableSyncHandler : GenericTableSyncHandler<FoodNutrient>("foo
     override fun getId(entity: FoodNutrient): String = entity.id
     override fun getUpdatedAt(entity: FoodNutrient): Long = entity.updated_at
 
+    override fun canApply(database: Database, entity: FoodNutrient): Boolean =
+        database.foodPortionQueries.selectById(entity.foodPortionId).executeAsOneOrNull() != null
+
     override fun insert(database: Database, entity: FoodNutrient) {
         database.foodNutrientQueries.insert(
             entity.id,

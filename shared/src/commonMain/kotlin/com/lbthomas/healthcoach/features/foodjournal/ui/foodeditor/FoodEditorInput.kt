@@ -11,6 +11,7 @@ import com.lbthomas.healthcoach.features.foodjournal.data.FoodPortionData
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodUnitData
 import com.lbthomas.healthcoach.features.foodjournal.data.NutrientTypeData
 import com.lbthomas.healthcoach.features.foodjournal.data.roundCaloriesUp
+import kotlin.math.round
 
 internal fun selectAllText(value: TextFieldValue): TextFieldValue =
     value.copy(selection = TextRange(0, value.text.length))
@@ -136,6 +137,65 @@ internal fun foodPortionDraftNutrients(
     val scaled = values.mapValues { (_, value) -> value * multiplier }
     return scaled.takeIf { result -> result.values.all { it.isFinite() && it >= 0.0 } }
 }
+
+internal fun canMakeFoodPortionReference(
+    portion: FoodPortionDraft,
+    portions: List<FoodPortionDraft>
+): Boolean = foodPortionReferenceNutrientInputs(portion, portions) != null
+
+internal fun makeFoodPortionReference(
+    portion: FoodPortionDraft,
+    portions: List<FoodPortionDraft>,
+    referencePortionId: String
+): List<FoodPortionDraft>? {
+    if (referencePortionId.isBlank() || portions.any { it.id == referencePortionId }) return null
+    val referenceNutrients = foodPortionReferenceNutrientInputs(portion, portions) ?: return null
+    val quantity = portion.quantityText.toDoubleOrNull() ?: return null
+    val reference = FoodPortionDraft(
+        id = referencePortionId,
+        label = "100 g",
+        quantityText = "100",
+        foodUnitId = portion.foodUnitId,
+        foodUnitName = portion.foodUnitName,
+        basisPortionId = null,
+        multiplierText = "",
+        nutrientInputs = referenceNutrients
+    )
+    val derivedPortion = portion.copy(
+        basisPortionId = referencePortionId,
+        multiplierText = (quantity / 100.0).toFoodQuantityText(),
+        nutrientInputs = emptyMap()
+    )
+    return portions.map { if (it.id == portion.id) derivedPortion else it } + reference
+}
+
+private fun foodPortionReferenceNutrientInputs(
+    portion: FoodPortionDraft,
+    portions: List<FoodPortionDraft>
+): Map<String, String>? {
+    if (portions.none { it.id == portion.id } || !isGramFoodUnit(portion.foodUnitName)) return null
+    if (portions.any(::isHundredGramBasis) || portions.any { it.id != portion.id && it.basisPortionId == portion.id }) {
+        return null
+    }
+    val quantity = portion.quantityText.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+    val scale = 100.0 / quantity
+    val multiplier = quantity / 100.0
+    if (!scale.isFinite() || scale <= 0.0 || !multiplier.isFinite() || multiplier <= 0.0) return null
+    val nutrients = foodPortionDraftNutrients(portion, portions)?.takeIf { it.isNotEmpty() } ?: return null
+    val referenceNutrients = nutrients.mapValues { (_, value) -> round(value * scale * 100.0) / 100.0 }
+    if (referenceNutrients.values.any { !it.isFinite() || it < 0.0 }) return null
+    return referenceNutrients.mapValues { (_, value) -> value.toFoodQuantityText() }
+}
+
+private fun isHundredGramBasis(portion: FoodPortionDraft): Boolean =
+    portion.basisPortionId == null &&
+        portion.quantityText.toDoubleOrNull() == 100.0 &&
+        isGramFoodUnit(portion.foodUnitName)
+
+private fun isGramFoodUnit(unitName: String): Boolean =
+    unitName.trim().equals("g", ignoreCase = true) ||
+        unitName.trim().equals("gram", ignoreCase = true) ||
+        unitName.trim().equals("grams", ignoreCase = true)
 
 internal fun isFoodPortionDraftValid(
     portion: FoodPortionDraft,

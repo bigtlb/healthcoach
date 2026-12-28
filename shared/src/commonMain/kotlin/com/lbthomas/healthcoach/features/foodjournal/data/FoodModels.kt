@@ -52,6 +52,12 @@ data class FoodItemSummary(
         matchesFoodSearchQuery(query, name, brand, description, foodCodes)
 }
 
+internal fun nextFoodItemId(items: List<FoodItemSummary>, currentFoodItemId: String): String? {
+    val currentIndex = items.indexOfFirst { it.id == currentFoodItemId }
+    if (currentIndex == -1) return null
+    return items.getOrNull(currentIndex + 1)?.id
+}
+
 private fun matchesFoodSearchQuery(
     query: String,
     name: String,

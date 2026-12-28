@@ -11,6 +11,9 @@ actual fun getPlatform() = Platform()
 @Composable
 actual fun getPlatformContext(): Any? = null
 
+@Composable
+actual fun isDebugBuild(): Boolean = System.getProperty("healthcoach.debug") == "true"
+
 actual fun getDefaultDeviceName(): String {
     val hostName = runCatching {
         java.net.InetAddress.getLocalHost().hostName

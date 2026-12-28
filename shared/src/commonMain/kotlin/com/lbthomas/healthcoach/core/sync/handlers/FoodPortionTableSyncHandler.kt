@@ -11,6 +11,16 @@ object FoodPortionTableSyncHandler : GenericTableSyncHandler<FoodPortion>("foodP
     override fun getId(entity: FoodPortion): String = entity.id
     override fun getUpdatedAt(entity: FoodPortion): Long = entity.updated_at
 
+    override fun canApply(database: Database, entity: FoodPortion): Boolean {
+        val dependents = database.foodPortionQueries.selectByBasisPortionId(entity.id).executeAsList()
+        if (dependents.any { it.foodItemId != entity.foodItemId || entity.basisPortionId != null }) return false
+
+        val basisPortionId = entity.basisPortionId ?: return entity.multiplier == null
+        if (basisPortionId == entity.id || entity.multiplier == null) return false
+        val basis = database.foodPortionQueries.selectById(basisPortionId).executeAsOneOrNull() ?: return false
+        return basis.foodItemId == entity.foodItemId && basis.basisPortionId == null
+    }
+
     override fun insert(database: Database, entity: FoodPortion) {
         database.foodPortionQueries.insert(
             entity.id,

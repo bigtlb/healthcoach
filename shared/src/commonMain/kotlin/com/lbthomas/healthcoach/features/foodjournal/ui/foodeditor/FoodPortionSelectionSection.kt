@@ -3,7 +3,6 @@ package com.lbthomas.healthcoach.features.foodjournal.ui.foodeditor
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -32,6 +31,7 @@ internal fun FoodPortionSelectionSection(
     onSelectPortion: (String) -> Unit,
     onAddPortion: () -> Unit,
     onMakeDefault: (String) -> Unit,
+    onMakeReference: () -> Unit,
     onDeletePortion: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -53,16 +53,23 @@ internal fun FoodPortionSelectionSection(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             if (selectedPortion.id == defaultPortionId) {
-                Text("Default portion", color = MaterialTheme.colorScheme.primary)
+                Text("Default", color = MaterialTheme.colorScheme.primary)
             } else {
                 TextButton(onClick = { onMakeDefault(selectedPortion.id) }) {
                     Text("Make default")
                 }
             }
-            Spacer(Modifier.weight(1f))
+            if (canMakeFoodPortionReference(selectedPortion, portionDrafts)) {
+                TextButton(
+                    onClick = onMakeReference,
+                    modifier = Modifier.testTag("make_food_reference")
+                ) {
+                    Text("Reference")
+                }
+            }
             TextButton(
                 enabled = isFoodPortionDeletable(selectedPortion.id, portionDrafts),
                 onClick = { onDeletePortion(selectedPortion.id) },
@@ -91,6 +98,7 @@ private fun FoodPortionSelectionSectionPreview() {
                     onSelectPortion = {},
                     onAddPortion = {},
                     onMakeDefault = {},
+                    onMakeReference = {},
                     onDeletePortion = {}
                 )
             }

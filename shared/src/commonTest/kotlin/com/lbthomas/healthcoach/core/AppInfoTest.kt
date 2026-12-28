@@ -32,7 +32,9 @@ class AppInfoTest {
         }
 
         assertTrue(
-            AppInfo.attributions.any { it.name.contains("USDA FoodData Central") },
+            AppInfo.attributions.any {
+                it.name.contains("USDA FoodData Central") && it.version == "SR Legacy & FNDDS"
+            },
             "Should include USDA FoodData Central attribution"
         )
     }

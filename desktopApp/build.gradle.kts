@@ -104,6 +104,9 @@ compose.desktop {
 }
 
 tasks.configureEach {
+    if (name == "run") {
+        (this as JavaExec).systemProperty("healthcoach.debug", "true")
+    }
     if (name == "packageReleaseRpm") {
         dependsOn("createReleaseDistributable")
         notCompatibleWithConfigurationCache("Rebuilds the RPM with a custom jpackage spec after the standard package task")

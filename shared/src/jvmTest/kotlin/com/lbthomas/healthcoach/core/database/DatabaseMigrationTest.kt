@@ -92,6 +92,49 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun testDatabaseInitializationImportsNewSeedWithoutSchemaMigrationOnlyOnce() {
+        val tempDirectory = Files.createTempDirectory("pending-food-catalog-seed")
+        val seedPath = tempDirectory.resolve("food-catalog-seed.db").toString()
+        val seedDriver = createJdbcSqliteDriver("jdbc:sqlite:$seedPath")
+        Database.Schema.create(seedDriver)
+        seedDriver.execute(
+            null,
+            "INSERT INTO foodItem (id, name, updated_at) VALUES ('seed-food', 'Seed v1', 10)",
+            0
+        )
+        seedDriver.close()
+
+        val driverFactory = object : DriverFactory(tempDirectory.resolve("app").toString()) {
+            override fun getFoodCatalogSeedDatabasePath(): String = seedPath
+        }
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        Database.Schema.create(driver)
+        val previousSeedVersion = (FOOD_CATALOG_SEED_VERSION - 1L).coerceAtLeast(0L)
+        driver.execute(
+            null,
+            "INSERT INTO foodCatalogSeedMetadata (seedVersion, importedAt) VALUES ($previousSeedVersion, 0)",
+            0
+        )
+        setDbVersion(driver, Database.Schema.version)
+
+        val database = createDatabaseForDriver(driver, driverFactory)
+        assertEquals(Database.Schema.version, getDbVersion(driver))
+        assertEquals(FOOD_CATALOG_SEED_VERSION, getFoodCatalogSeedVersion(driver))
+        assertEquals("Seed v1", database.foodItemQueries.selectById("seed-food").executeAsOne().name)
+
+        val updatedSeedDriver = createJdbcSqliteDriver("jdbc:sqlite:$seedPath")
+        updatedSeedDriver.execute(
+            null,
+            "UPDATE foodItem SET name = 'Seed v2', updated_at = 20 WHERE id = 'seed-food'",
+            0
+        )
+        updatedSeedDriver.close()
+
+        val reopenedDatabase = createDatabaseForDriver(driver, driverFactory)
+        assertEquals("Seed v1", reopenedDatabase.foodItemQueries.selectById("seed-food").executeAsOne().name)
+    }
+
+    @Test
     fun testConsolidatedMigrationCopiesHistoricalCaloriesWithoutMealNutrient() {
         val driver = createLegacyV6Database()
         val database = createDatabaseForDriver(
@@ -270,7 +313,7 @@ class DatabaseMigrationTest {
         )
         val portionLabels = firstDb.portionLabelQueries.selectAll().executeAsList().map { it.label }.toSet()
         assertTrue(portionLabels.containsAll(setOf(
-            "Carton", "Cube", "Small", "Medium", "Large", "Extra Large", "Mashed", "Pot", "Packet", "Leaf", "Head"
+            "Carton", "Cube", "Small", "Medium", "Large", "Extra Large", "Mashed", "Pot", "Packet", "Leaf", "Head", "100 g"
         )))
         val seedCounts = firstDriverFactory.bundledFoodCatalogCounts()
         val foods = firstDb.foodItemQueries.selectAll().executeAsList().associateBy { it.id }
