@@ -69,20 +69,23 @@ private fun copyCatalogTable(
     val columns = readSeedColumns(seedDriver, table.name)
     val columnNames = columns.map { it.name }
     require("id" in columnNames) { "Seed table ${table.name} has no stable id column." }
+    val idColumnIndex = columnNames.indexOf("id")
     val columnList = columnNames.joinToString(", ")
     val placeholders = columns.joinToString(", ") { "?" }
-    val updateColumns = columns.filterNot { it.name == "id" }
+    val updateColumnIndexes = columns.indices.filterNot { it == idColumnIndex }
+    val updateColumns = updateColumnIndexes.map(columns::get)
     val timestampColumnIndex = columnNames.indexOf("updated_at")
-    val assignments = updateColumns.joinToString(", ") { "${it.name} = excluded.${it.name}" }
     val timestampGuard = if (timestampColumnIndex >= 0) {
-        " WHERE ${table.name}.updated_at <= excluded.updated_at"
+        " AND ${table.name}.updated_at <= ?"
     } else {
         ""
     }
-    val upsertSql = """
-        INSERT OR IGNORE INTO ${table.name} ($columnList) VALUES ($placeholders)
-        ON CONFLICT(id) DO UPDATE SET $assignments$timestampGuard
+    val updateSql = """
+        UPDATE ${table.name}
+        SET ${updateColumns.joinToString(", ") { "${it.name} = ?" }}
+        WHERE id = ?$timestampGuard
     """.trimIndent()
+    val insertSql = "INSERT OR IGNORE INTO ${table.name} ($columnList) VALUES ($placeholders)"
 
     return seedDriver.executeQuery(
         null,
@@ -90,7 +93,29 @@ private fun copyCatalogTable(
         { cursor ->
             var rowCount = 0L
             while (cursor.next().value) {
-                driver.execute(null, upsertSql, columns.size) {
+                if (updateColumnIndexes.isNotEmpty()) {
+                    driver.execute(
+                        null,
+                        updateSql,
+                        updateColumnIndexes.size + 1 + if (timestampColumnIndex >= 0) 1 else 0
+                    ) {
+                        updateColumnIndexes.forEachIndexed { parameterIndex, columnIndex ->
+                            bindValue(this, cursor, columnIndex, parameterIndex, columns[columnIndex].type)
+                        }
+                        val idParameterIndex = updateColumnIndexes.size
+                        bindValue(this, cursor, idColumnIndex, idParameterIndex, columns[idColumnIndex].type)
+                        if (timestampColumnIndex >= 0) {
+                            bindValue(
+                                this,
+                                cursor,
+                                timestampColumnIndex,
+                                idParameterIndex + 1,
+                                columns[timestampColumnIndex].type
+                            )
+                        }
+                    }.value
+                }
+                driver.execute(null, insertSql, columns.size) {
                     columns.forEachIndexed { index, column ->
                         bindValue(this, cursor, index, index, column.type)
                     }
