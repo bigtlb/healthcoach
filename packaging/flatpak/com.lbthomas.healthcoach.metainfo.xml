@@ -45,6 +45,13 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.11.5" date="2027-01-01">
+            <description>
+                <ul>
+                    <li>fix(database): split seed imports into update and insert</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.11.4" date="2026-12-28">
             <description>
                 <ul>
@@ -60,13 +67,6 @@
                 <ul>
                     <li>test(database): derive food code counts from bundled seed data</li>
                     <li>fix(food): harden portion sync and seed imports</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.11.2" date="2026-12-28">
-            <description>
-                <ul>
-                    <li>fix(android): mark portrait screen support optional</li>
                 </ul>
             </description>
         </release>
