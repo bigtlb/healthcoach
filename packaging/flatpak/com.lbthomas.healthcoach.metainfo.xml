@@ -45,6 +45,13 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.12.2" date="2027-01-02">
+            <description>
+                <ul>
+                    <li>fix(desktop): keep ZXing metadata enum in release scans</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.12.1" date="2027-01-02">
             <description>
                 <ul>
@@ -57,13 +64,6 @@
             <description>
                 <ul>
                     <li>feat(food): add online food search providers</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.11.5" date="2027-01-01">
-            <description>
-                <ul>
-                    <li>fix(database): split seed imports into update and insert</li>
                 </ul>
             </description>
         </release>
