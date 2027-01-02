@@ -48,7 +48,13 @@
 -dontwarn javax.jmdns.**
 
 # JavaCV and FFmpeg desktop camera bindings
--keep class org.bytedeco.javacv.** { *; }
+-keep class org.bytedeco.javacv.FFmpegFrameGrabber { *; }
+-keep class org.bytedeco.javacv.Frame { *; }
+-keep class org.bytedeco.javacv.FrameGrabber { *; }
+-keep class org.bytedeco.javacv.FrameGrabber$* { *; }
+-keep class org.bytedeco.javacv.Java2DFrameConverter { *; }
+-keep class org.bytedeco.javacpp.** { *; }
 -keep class org.bytedeco.ffmpeg.** { *; }
 -dontwarn org.bytedeco.**
+-dontwarn android.**
 -dontwarn com.sun.jna.**
