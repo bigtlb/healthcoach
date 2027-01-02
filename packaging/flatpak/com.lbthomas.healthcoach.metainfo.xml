@@ -45,6 +45,14 @@
         </screenshot>
     </screenshots>
     <releases>
+        <release version="0.12.1" date="2027-01-02">
+            <description>
+                <ul>
+                    <li>fix(desktop): keep JavaCV camera bindings in release builds</li>
+                    <li>feat(desktop): add desktop barcode camera scanning</li>
+                </ul>
+            </description>
+        </release>
         <release version="0.12.0" date="2027-01-02">
             <description>
                 <ul>
@@ -56,16 +64,6 @@
             <description>
                 <ul>
                     <li>fix(database): split seed imports into update and insert</li>
-                </ul>
-            </description>
-        </release>
-        <release version="0.11.4" date="2026-12-28">
-            <description>
-                <ul>
-                    <li>build(android): use compile SDK 37.1 (#74)</li>
-                    <li>chore(deps)(deps): bump the kotlin-ecosystem group with 8 updates (#72)</li>
-                    <li>chore(deps)(deps): bump the compose-multiplatform group with 7 updates (#71)</li>
-                    <li>chore(deps)(deps): bump androidx.core:core-ktx (#73)</li>
                 </ul>
             </description>
         </release>
