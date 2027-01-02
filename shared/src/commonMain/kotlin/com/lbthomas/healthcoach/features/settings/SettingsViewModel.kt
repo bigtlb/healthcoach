@@ -31,6 +31,7 @@ import com.lbthomas.healthcoach.core.sync.p2p.PeerServerManager
 import com.lbthomas.healthcoach.core.sync.p2p.PeerServerStatus
 import com.lbthomas.healthcoach.core.sync.p2p.PeerStatusResponse
 import com.lbthomas.healthcoach.features.foodjournal.data.DefaultFoodData
+import com.lbthomas.healthcoach.features.foodjournal.data.OnlineFoodSearcher
 import com.lbthomas.healthcoach.features.settings.data.SettingsData
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import io.ktor.client.HttpClient
@@ -64,6 +65,7 @@ class SettingsViewModel {
     val syncEngine: SyncEngine?
     val driverFactory: DriverFactory?
     val sqlDriver: SqlDriver?
+    val onlineSearchSessionCounts: StateFlow<Map<String, Int>>
 
     private val viewModelScope = CoroutineScope(Dispatchers.Default)
 
@@ -80,7 +82,8 @@ class SettingsViewModel {
         discoveryBrowser: PeerDiscoveryBrowser? = null,
         syncEngine: SyncEngine? = null,
         driverFactory: DriverFactory? = null,
-        sqlDriver: SqlDriver? = null
+        sqlDriver: SqlDriver? = null,
+        onlineFoodSearcher: OnlineFoodSearcher? = null
     ) {
         this.persistence = persistence
         this.settings = persistence.settings
@@ -90,6 +93,8 @@ class SettingsViewModel {
         this.syncEngine = syncEngine
         this.driverFactory = driverFactory
         this.sqlDriver = sqlDriver
+        this.onlineSearchSessionCounts = onlineFoodSearcher?.sessionRequestCounts
+            ?: MutableStateFlow(emptyMap<String, Int>()).asStateFlow()
         clearGoogleDriveCacheAfterSettingsMigration()
         setupDynamicPeerObservation()
     }
@@ -101,7 +106,8 @@ class SettingsViewModel {
         discoveryBrowser: PeerDiscoveryBrowser? = null,
         syncEngine: SyncEngine? = null,
         driverFactory: DriverFactory? = null,
-        sqlDriver: SqlDriver? = null
+        sqlDriver: SqlDriver? = null,
+        onlineFoodSearcher: OnlineFoodSearcher? = null
     ) {
         this.persistence = null
         this.settings = settings
@@ -111,6 +117,8 @@ class SettingsViewModel {
         this.syncEngine = syncEngine
         this.driverFactory = driverFactory
         this.sqlDriver = sqlDriver
+        this.onlineSearchSessionCounts = onlineFoodSearcher?.sessionRequestCounts
+            ?: MutableStateFlow(emptyMap<String, Int>()).asStateFlow()
         clearGoogleDriveCacheAfterSettingsMigration()
         setupDynamicPeerObservation()
     }
@@ -156,6 +164,10 @@ class SettingsViewModel {
         } else if (settings is MutableStateFlow<SettingsData>) {
             settings.value = transform(settings.value)
         }
+    }
+
+    fun clearOnlineSearchAuditHistory() {
+        updateSettings { it.copy(onlineSearch = it.onlineSearch.copy(auditEntries = emptyList())) }
     }
 
     fun setSelectedPage(page: SelectedPage) {

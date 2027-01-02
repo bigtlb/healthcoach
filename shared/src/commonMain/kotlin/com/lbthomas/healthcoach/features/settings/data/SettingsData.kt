@@ -38,6 +38,53 @@ data class FoodJournalSettings(
 )
 
 @Serializable
+data class OnlineSearchAuditEntry(
+    val timestampMillis: Long,
+    val action: String,
+    val query: String,
+    val host: String,
+    val responseStatus: Int?,
+    val itemCount: Int,
+    val responseReason: String? = null
+)
+
+@Serializable
+data class OnlineSearchDailyRequestCount(
+    val day: String,
+    val requestCount: Int
+)
+
+@Serializable
+data class OnlineSearchRequestTimestamp(
+    val timestampMillis: Long,
+    val host: String
+)
+
+@Serializable
+data class OnlineSearchSettings(
+    val enabled: Boolean = true,
+    val openFoodFactsEnabled: Boolean = true,
+    val usdaEnabled: Boolean = true,
+    val detailedSearchLogging: Boolean = false,
+    val usdaApiKey: String = "",
+    val auditEntries: List<OnlineSearchAuditEntry> = emptyList(),
+    val dailyRequestCounts: Map<String, OnlineSearchDailyRequestCount> = emptyMap(),
+    val recentRequestTimestamps: List<OnlineSearchRequestTimestamp> = emptyList()
+)
+
+fun OnlineSearchSettings.requestCountsForLastHour(nowMillis: Long): Map<String, Int> {
+    val cutoffMillis = nowMillis - ONE_HOUR_MILLIS
+    return recentRequestTimestamps.asSequence()
+        .filter { it.timestampMillis in cutoffMillis..nowMillis }
+        .groupingBy(OnlineSearchRequestTimestamp::host)
+        .eachCount()
+}
+
+private const val ONE_HOUR_MILLIS = 3_600_000L
+
+const val MAX_ONLINE_SEARCH_AUDIT_ENTRIES = 50
+
+@Serializable
 data class PeerSyncSettings(
     val deviceName: String = "",
     val instanceId: String = "",
@@ -114,6 +161,7 @@ data class SettingsData(
     val appearance: AppearanceSettings = AppearanceSettings(),
     val bloodPressure: BloodPressureSettings = BloodPressureSettings(),
     val foodJournal: FoodJournalSettings = FoodJournalSettings(),
+    val onlineSearch: OnlineSearchSettings = OnlineSearchSettings(),
     val peerSync: PeerSyncSettings = PeerSyncSettings(),
     val sharing: SharingSettings = SharingSettings(),
     val sync: SyncSettings = SyncSettings(),

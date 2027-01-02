@@ -4,6 +4,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodCodeData
+import com.lbthomas.healthcoach.features.foodjournal.data.DefaultNutrientData
+import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemData
 import com.lbthomas.healthcoach.features.foodjournal.ui.components.portionChipAccessibilityLabel
 import com.lbthomas.healthcoach.features.foodjournal.ui.dialogs.initialSelectedPortionId
 import com.lbthomas.healthcoach.features.foodjournal.ui.dialogs.orderSelectableFoodPortions
@@ -276,6 +278,102 @@ class FoodEditorInputTest {
         assertEquals(mapOf("nutrient-protein" to 7.5), saved?.nutrients)
         assertEquals("unit-cup", saved?.portions?.single()?.foodUnitId)
         assertEquals(121.0, saved?.portions?.single()?.nutrients?.first { it.nutrientTypeId == "nutrient-energy" }?.value)
+    }
+
+    @Test
+    fun foodEditorPreservesImportedNutrientProvenanceUntilValueChanges() {
+        val foodItem = FoodItemData(
+            id = "online-food",
+            name = "Oats",
+            unitName = "100 g",
+            unitQuantity = 100.0,
+            caloriesPerUnit = 389.0,
+            updatedAt = 42L,
+            defaultPortionId = "portion-a",
+            portionLabel = "100 g",
+            foodUnitName = "g",
+            nutrients = mapOf("nutrient-protein" to 16.9),
+            portions = listOf(
+                FoodPortionData(
+                    id = "portion-a",
+                    foodItemId = "online-food",
+                    label = "100 g",
+                    quantity = 100.0,
+                    foodUnitId = "unit-g",
+                    basisPortionId = null,
+                    multiplier = null,
+                    updatedAt = 42L,
+                    foodUnitName = "g",
+                    nutrients = listOf(
+                        FoodNutrientData(
+                            "energy-source",
+                            "portion-a",
+                            "nutrient-energy",
+                            "unit-kcal",
+                            389.0,
+                            DefaultNutrientData.OPEN_FOOD_FACTS_PROVENANCE_ID,
+                            42L
+                        ),
+                        FoodNutrientData(
+                            "protein-source",
+                            "portion-a",
+                            "nutrient-protein",
+                            "unit-g",
+                            16.9,
+                            DefaultNutrientData.OPEN_FOOD_FACTS_PROVENANCE_ID,
+                            42L
+                        )
+                    )
+                )
+            )
+        )
+        val portionDraft = FoodPortionDraft(
+            id = "portion-a",
+            label = "100 g",
+            quantityText = "100",
+            foodUnitId = "unit-g",
+            foodUnitName = "g",
+            basisPortionId = null,
+            multiplierText = "",
+            nutrientInputs = mapOf("nutrient-energy" to "389", "nutrient-protein" to "16.9")
+        )
+        val nutrientTypes = listOf(
+            NutrientTypeData("nutrient-energy", "energy", "Calories", 0, "CORE", null, "unit-kcal", "kcal"),
+            NutrientTypeData("nutrient-protein", "protein", "Protein", 50, "CORE", null, "unit-g", "g")
+        )
+        val saved = buildFoodItemDraft(
+            foodItem = foodItem,
+            name = "Oats",
+            brand = "",
+            description = "",
+            foodCodes = emptyList(),
+            availableFoodCodes = emptyList(),
+            portionDrafts = listOf(portionDraft),
+            defaultPortionId = portionDraft.id,
+            availableUnits = listOf(FoodUnitData("unit-g", "g", "g", false, 1L)),
+            availableNutrients = nutrientTypes
+        )
+        val edited = buildFoodItemDraft(
+            foodItem = foodItem,
+            name = "Oats",
+            brand = "",
+            description = "",
+            foodCodes = emptyList(),
+            availableFoodCodes = emptyList(),
+            portionDrafts = listOf(portionDraft.copy(nutrientInputs = portionDraft.nutrientInputs + ("nutrient-protein" to "17"))),
+            defaultPortionId = portionDraft.id,
+            availableUnits = listOf(FoodUnitData("unit-g", "g", "g", false, 1L)),
+            availableNutrients = nutrientTypes
+        )
+
+        assertEquals(
+            DefaultNutrientData.OPEN_FOOD_FACTS_PROVENANCE_ID,
+            saved?.portions?.single()?.nutrients?.first { it.nutrientTypeId == "nutrient-protein" }?.provenanceId
+        )
+        assertEquals(
+            DefaultNutrientData.USER_PROVENANCE_ID,
+            edited?.portions?.single()?.nutrients?.first { it.nutrientTypeId == "nutrient-protein" }?.provenanceId
+        )
     }
 
     @Test

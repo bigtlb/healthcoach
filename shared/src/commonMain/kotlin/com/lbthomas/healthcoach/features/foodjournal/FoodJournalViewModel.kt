@@ -11,10 +11,14 @@ import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummary
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummarySearch
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodItemSummarySearchResult
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodJournalRepository
+import com.lbthomas.healthcoach.features.foodjournal.data.OnlineFoodDetails
+import com.lbthomas.healthcoach.features.foodjournal.data.OnlineFoodSearchItem
+import com.lbthomas.healthcoach.features.foodjournal.data.OnlineFoodSearcher
 import com.lbthomas.healthcoach.features.foodjournal.data.FoodUnitData
 import com.lbthomas.healthcoach.features.foodjournal.data.MealEntryData
 import com.lbthomas.healthcoach.features.foodjournal.data.NutrientTypeData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -44,14 +48,55 @@ open class FoodJournalViewModel : ViewModel {
     val searchResults: StateFlow<List<FoodItemSummarySearchResult>>
     val recentFoodItems: StateFlow<List<FoodItemSummary>>
     val frequentFoodItems: StateFlow<List<FoodItemSummary>>
+    val onlineSearchResults: StateFlow<List<OnlineFoodSearchItem>>
+    val onlineSearchEnabled: StateFlow<Boolean>
+    val showOnlineSearchProviderTabs: StateFlow<Boolean>
+    val isOnlineSearchLoading: StateFlow<Boolean>
+    val showOpenFoodFactsRateLimitNotice: StateFlow<Boolean>
+    val showUsdaRateLimitNotice: StateFlow<Boolean>
     val dailyMealSummary: StateFlow<DailyMealSummaryData>
     val dailyCalorieTotals: StateFlow<Map<LocalDate, Double>>
     private val previewFoodItems: Map<String, FoodItemData>
+    private val _onlineSearchResults = MutableStateFlow<List<OnlineFoodSearchItem>>(emptyList())
+    private val _onlineSearchEnabled = MutableStateFlow(true)
+    private val _showOnlineSearchProviderTabs = MutableStateFlow(false)
+    private val _isOnlineSearchLoading = MutableStateFlow(false)
+    private val _showOpenFoodFactsRateLimitNotice = MutableStateFlow(false)
+    private val _showUsdaRateLimitNotice = MutableStateFlow(false)
+    private val onlineFoodSearcher: OnlineFoodSearcher?
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    constructor(repository: FoodJournalRepository) : super() {
+    constructor(
+        repository: FoodJournalRepository,
+        onlineFoodSearcher: OnlineFoodSearcher? = null
+    ) : super() {
         this.repository = repository
+        this.onlineFoodSearcher = onlineFoodSearcher
         previewFoodItems = emptyMap()
+        onlineSearchResults = _onlineSearchResults.asStateFlow()
+        onlineSearchEnabled = _onlineSearchEnabled.asStateFlow()
+        showOnlineSearchProviderTabs = _showOnlineSearchProviderTabs.asStateFlow()
+        isOnlineSearchLoading = _isOnlineSearchLoading.asStateFlow()
+        showOpenFoodFactsRateLimitNotice = _showOpenFoodFactsRateLimitNotice.asStateFlow()
+        showUsdaRateLimitNotice = _showUsdaRateLimitNotice.asStateFlow()
+        onlineFoodSearcher?.let { searcher ->
+            _onlineSearchEnabled.value = searcher.settings.value.onlineSearch.let { settings ->
+                settings.enabled && (settings.openFoodFactsEnabled || settings.usdaEnabled)
+            }
+            _showOnlineSearchProviderTabs.value = searcher.settings.value.onlineSearch.let { settings ->
+                settings.openFoodFactsEnabled && settings.usdaEnabled
+            }
+            viewModelScope.launch {
+                searcher.settings.collect { data ->
+                    _onlineSearchEnabled.value = data.onlineSearch.let { settings ->
+                        settings.enabled && (settings.openFoodFactsEnabled || settings.usdaEnabled)
+                    }
+                    _showOnlineSearchProviderTabs.value = data.onlineSearch.let { settings ->
+                        settings.openFoodFactsEnabled && settings.usdaEnabled
+                    }
+                }
+            }
+        }
 
         foodUnits = repository
             .observeAllFoodUnits()
@@ -109,7 +154,14 @@ open class FoodJournalViewModel : ViewModel {
         previewDailyCalorieTotals: Map<LocalDate, Double> = emptyMap()
     ) : super() {
         this.repository = null
+        this.onlineFoodSearcher = null
         previewFoodItems = previewItems.associateBy { it.id }
+        onlineSearchResults = _onlineSearchResults.asStateFlow()
+        onlineSearchEnabled = _onlineSearchEnabled.asStateFlow()
+        showOnlineSearchProviderTabs = _showOnlineSearchProviderTabs.asStateFlow()
+        isOnlineSearchLoading = _isOnlineSearchLoading.asStateFlow()
+        showOpenFoodFactsRateLimitNotice = _showOpenFoodFactsRateLimitNotice.asStateFlow()
+        showUsdaRateLimitNotice = _showUsdaRateLimitNotice.asStateFlow()
         _selectedDate.value = previewDate
         _searchQuery.value = previewSearchQuery
         dailyMealSummary = MutableStateFlow(previewSummary).asStateFlow()
@@ -163,6 +215,41 @@ open class FoodJournalViewModel : ViewModel {
     fun clearSearchQuery() {
         _searchQuery.value = ""
     }
+
+    fun searchOnlineFoods(query: String = _searchQuery.value) {
+        val searcher = onlineFoodSearcher ?: return
+        viewModelScope.launch {
+            _isOnlineSearchLoading.value = true
+            _showOpenFoodFactsRateLimitNotice.value = false
+            _showUsdaRateLimitNotice.value = false
+            try {
+                val outcome = searcher.searchWithStatus(query)
+                _onlineSearchResults.value = outcome.items
+                _showOpenFoodFactsRateLimitNotice.value = "openfoodfacts" in outcome.rateLimitedProviders
+                _showUsdaRateLimitNotice.value = "usda" in outcome.rateLimitedProviders
+            } finally {
+                _isOnlineSearchLoading.value = false
+            }
+        }
+    }
+
+    fun dismissUsdaRateLimitNotice() {
+        _showUsdaRateLimitNotice.value = false
+    }
+
+    fun dismissOpenFoodFactsRateLimitNotice() {
+        _showOpenFoodFactsRateLimitNotice.value = false
+    }
+
+    fun clearOnlineSearchResults() {
+        _onlineSearchResults.value = emptyList()
+    }
+
+    suspend fun loadFoodItemBySourceIdentity(sourceProvider: String, sourceItemId: String): FoodItemData? =
+        repository?.loadFoodItemBySourceIdentity(sourceProvider, sourceItemId)
+
+    suspend fun loadOnlineFoodDetails(item: OnlineFoodSearchItem, query: String = item.name): OnlineFoodDetails? =
+        onlineFoodSearcher?.loadDetails(item, query) ?: item.details
 
     // Food Unit Operations
     fun addFoodUnit(name: String, abbreviation: String? = null, isDefault: Boolean = false): String? {

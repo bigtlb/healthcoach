@@ -5,10 +5,13 @@ CREATE TABLE foodItem (
     description TEXT,
     defaultPortionId TEXT,
     updated_at INTEGER NOT NULL,
-    sourceFdcId TEXT
+    sourceFdcId TEXT,
+    sourceProvider TEXT,
+    sourceItemId TEXT
 );
 
 CREATE INDEX foodItem_name_idx ON foodItem(name);
+CREATE INDEX foodItem_source_identity_idx ON foodItem(sourceProvider, sourceItemId);
 
 insert:
 INSERT INTO foodItem (id, name, brand, description, defaultPortionId, updated_at)
@@ -28,6 +31,15 @@ UPDATE foodItem
 SET name = ?, brand = ?, description = ?, sourceFdcId = ?, defaultPortionId = ?, updated_at = ?
 WHERE id = ?;
 
+insertWithIdentity:
+INSERT INTO foodItem (id, name, brand, description, sourceFdcId, sourceProvider, sourceItemId, defaultPortionId, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateWithIdentity:
+UPDATE foodItem
+SET name = ?, brand = ?, description = ?, sourceFdcId = ?, sourceProvider = ?, sourceItemId = ?, defaultPortionId = ?, updated_at = ?
+WHERE id = ?;
+
 delete:
 DELETE FROM foodItem
 WHERE id = ?;
@@ -41,6 +53,11 @@ selectById:
 SELECT *
 FROM foodItem
 WHERE id = ?;
+
+selectBySourceIdentity:
+SELECT *
+FROM foodItem
+WHERE sourceProvider = ? AND sourceItemId = ?;
 
 searchByName:
 SELECT *

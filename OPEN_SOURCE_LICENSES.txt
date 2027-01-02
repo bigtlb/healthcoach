@@ -29,6 +29,7 @@ Ktor Framework                              Apache-2.0     https://ktor.io/
 JmDNS                                       Apache-2.0     https://github.com/jmdns/jmdns
 Outfit Font Family                          SIL OFL 1.1    https://github.com/Omnibus-Type/Outfit
 Inter Font Family                           SIL OFL 1.1    https://rsms.me/inter/
+Open Food Facts product data                 ODbL 1.0 / DbCL 1.0 https://world.openfoodfacts.org/
 USDA FoodData Central                       Public Domain  https://fdc.nal.usda.gov
 
 ================================================================================
@@ -90,6 +91,12 @@ THIRD-PARTY NOTICES & COPYRIGHT STATEMENTS
     Department of Agriculture, Agricultural Research Service,
     FoodData Central (https://fdc.nal.usda.gov).
     Published as a work of the United States Government (Public Domain under 17 U.S.C. § 105).
+
+14. Open Food Facts product data
+    Contains data from Open Food Facts (https://world.openfoodfacts.org/), available
+    under the Open Database License 1.0 (ODbL). Individual product contents are
+    available under the Database Contents License 1.0 (DbCL). License information:
+    https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side
 
 ================================================================================
 FULL LICENSE TEXTS

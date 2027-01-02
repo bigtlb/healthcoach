@@ -262,13 +262,24 @@ internal fun buildFoodItemDraft(
             updatedAt = foodItem.portions.firstOrNull { it.id == portion.id }?.updatedAt ?: foodItem.updatedAt,
             foodUnitName = unitName,
             nutrients = nutrientValues.map { (typeId, value) ->
+                val existingNutrient = foodItem.portions
+                    .firstOrNull { it.id == portion.id }
+                    ?.nutrients
+                    ?.firstOrNull { it.nutrientTypeId == typeId }
+                val existingValue = existingNutrient?.value?.let {
+                    if (typeId == DefaultNutrientData.ENERGY_TYPE_ID) roundCaloriesUp(it) else it
+                }
                 FoodNutrientData(
                     id = "",
                     foodPortionId = portion.id,
                     nutrientTypeId = typeId,
                     nutrientUnitId = availableNutrients.firstOrNull { it.id == typeId }?.defaultUnitId.orEmpty(),
                     value = value,
-                    provenanceId = DefaultNutrientData.USER_PROVENANCE_ID,
+                    provenanceId = if (existingValue == value) {
+                        existingNutrient?.provenanceId ?: DefaultNutrientData.USER_PROVENANCE_ID
+                    } else {
+                        DefaultNutrientData.USER_PROVENANCE_ID
+                    },
                     updatedAt = foodItem.updatedAt
                 )
             }

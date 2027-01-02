@@ -51,6 +51,61 @@ class FoodJournalRepositoryTest {
     }
 
     @Test
+    fun foodItemSourceIdentityAndNutrientProvenancePersist() = runBlocking {
+        val foodId = repository.addFoodItem(
+            FoodItemData(
+                id = "online-food-1",
+                name = "Online food",
+                unitName = "serving",
+                caloriesPerUnit = 100.0,
+                updatedAt = 1000L,
+                defaultPortionId = "online-food-portion-1",
+                portionLabel = "100 g",
+                foodUnitName = "g",
+                unitQuantity = 100.0,
+                nutrients = mapOf("nutrient-protein" to 2.0),
+                portions = listOf(
+                    FoodPortionData(
+                        id = "online-food-portion-1",
+                        foodItemId = "online-food-1",
+                        label = "100 g",
+                        quantity = 100.0,
+                        foodUnitId = null,
+                        basisPortionId = null,
+                        multiplier = null,
+                        updatedAt = 1000L,
+                        foodUnitName = "g",
+                        nutrients = listOf(
+                            FoodNutrientData(
+                                id = "imported-protein",
+                                foodPortionId = "online-food-portion-1",
+                                nutrientTypeId = "nutrient-protein",
+                                nutrientUnitId = "nutrient-unit-g",
+                                value = 2.0,
+                                provenanceId = "provenance-open-food-facts",
+                                updatedAt = 1000L
+                            )
+                        )
+                    )
+                ),
+                sourceProvider = "openfoodfacts",
+                sourceItemId = "off-123"
+            )
+        )
+
+        val loaded = repository.getFoodItemById(foodId)
+
+        assertEquals("openfoodfacts", loaded?.sourceProvider)
+        assertEquals("off-123", loaded?.sourceItemId)
+        assertEquals(
+            "provenance-open-food-facts",
+            loaded?.portions?.single()?.nutrients?.single { it.nutrientTypeId == "nutrient-protein" }?.provenanceId
+        )
+        assertEquals(foodId, repository.loadFoodItemBySourceIdentity("openfoodfacts", "off-123")?.id)
+        assertNull(repository.loadFoodItemBySourceIdentity("openfoodfacts", "missing"))
+    }
+
+    @Test
     fun testFoodUnitCrud() = runBlocking {
         val unitId = repository.addFoodUnit(
             name = "Cup",

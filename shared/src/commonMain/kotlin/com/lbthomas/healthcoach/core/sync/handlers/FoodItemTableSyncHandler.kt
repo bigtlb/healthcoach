@@ -15,23 +15,31 @@ object FoodItemTableSyncHandler : GenericTableSyncHandler<FoodItem>("foodItem") 
     override fun getUpdatedAt(entity: FoodItem): Long = entity.updated_at
 
     override fun insert(database: Database, entity: FoodItem) {
-        database.foodItemQueries.insertWithSource(
+        val sourceProvider = entity.sourceProvider ?: entity.sourceFdcId?.let { "usda" }
+        val sourceItemId = entity.sourceItemId ?: entity.sourceFdcId
+        database.foodItemQueries.insertWithIdentity(
             entity.id,
             entity.name,
             entity.brand,
             entity.description,
-            entity.sourceFdcId,
+            entity.sourceFdcId ?: sourceItemId.takeIf { sourceProvider == "usda" },
+            sourceProvider,
+            sourceItemId,
             entity.defaultPortionId,
             entity.updated_at
         )
     }
 
     override fun update(database: Database, entity: FoodItem) {
-        database.foodItemQueries.updateWithSource(
+        val sourceProvider = entity.sourceProvider ?: entity.sourceFdcId?.let { "usda" }
+        val sourceItemId = entity.sourceItemId ?: entity.sourceFdcId
+        database.foodItemQueries.updateWithIdentity(
             entity.name,
             entity.brand,
             entity.description,
-            entity.sourceFdcId,
+            entity.sourceFdcId ?: sourceItemId.takeIf { sourceProvider == "usda" },
+            sourceProvider,
+            sourceItemId,
             entity.defaultPortionId,
             entity.updated_at,
             entity.id

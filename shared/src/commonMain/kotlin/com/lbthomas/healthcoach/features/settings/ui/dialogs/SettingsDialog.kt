@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Scale
@@ -61,6 +62,7 @@ import com.lbthomas.healthcoach.features.settings.ui.tabs.AccessibilityDropdown
 import com.lbthomas.healthcoach.features.settings.ui.tabs.AccessibilityTabContent
 import com.lbthomas.healthcoach.features.settings.ui.tabs.AppearanceTabContent
 import com.lbthomas.healthcoach.features.settings.ui.tabs.BloodPressureTabContent
+import com.lbthomas.healthcoach.features.settings.ui.tabs.OnlineTabContent
 import com.lbthomas.healthcoach.features.settings.ui.tabs.WeightTabContent
 import com.lbthomas.healthcoach.features.settings.ui.tabs.sync.SyncTabContent
 import kotlinx.coroutines.yield
@@ -73,6 +75,7 @@ internal enum class SettingsTab(val title: String, val icon: ImageVector) {
     ACCESSIBILITY("Display", Icons.Default.Visibility),
     WEIGHT("Weight", Icons.Default.Scale),
     BLOOD_PRESSURE("BP", Icons.Default.Favorite),
+    ONLINE("Online", Icons.Default.Cloud),
     SYNC("Sync", Icons.Default.Sync),
     ABOUT("About", Icons.Default.Info)
 }
@@ -243,6 +246,7 @@ fun SettingsDialog(
                                     )
                                     SettingsTab.WEIGHT -> WeightTabContent(settings, settingsViewModel)
                                     SettingsTab.BLOOD_PRESSURE -> BloodPressureTabContent(settings, settingsViewModel)
+                                    SettingsTab.ONLINE -> OnlineTabContent(settings, settingsViewModel)
                                     SettingsTab.SYNC -> SyncTabContent(settings, settingsViewModel)
                                     SettingsTab.ABOUT -> AboutTabContent(settingsViewModel)
                                 }

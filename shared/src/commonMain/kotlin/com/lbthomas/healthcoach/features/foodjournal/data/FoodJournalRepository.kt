@@ -204,6 +204,15 @@ class FoodJournalRepository(
     fun getFoodItemById(id: String): FoodItemData? =
         database.foodItemQueries.selectById(id).executeAsOneOrNull()?.let(::toFoodItemData)
 
+    suspend fun loadFoodItemBySourceIdentity(sourceProvider: String, sourceItemId: String): FoodItemData? =
+        withContext(Dispatchers.IO) {
+            if (sourceProvider.isBlank() || sourceItemId.isBlank()) return@withContext null
+            database.foodItemQueries.selectBySourceIdentity(sourceProvider, sourceItemId)
+                .executeAsList()
+                .singleOrNull()
+                ?.let(::toFoodItemData)
+        }
+
     suspend fun loadFoodItemDetails(id: String): FoodItemData? = withContext(Dispatchers.IO) {
         getFoodItemById(id)
     }
@@ -429,14 +438,21 @@ class FoodJournalRepository(
         val cleanedName = item.name.trim()
         val cleanedBrand = item.brand?.trim()?.takeIf(String::isNotEmpty)
         val cleanedDescription = item.description?.trim()?.takeIf(String::isNotEmpty)
+        val sourceProvider = item.sourceProvider ?: existingFood?.sourceProvider
+            ?: existingFood?.sourceFdcId?.let { "usda" }
+        val sourceItemId = item.sourceItemId ?: existingFood?.sourceItemId ?: existingFood?.sourceFdcId
+        val sourceFdcId = sourceItemId.takeIf { sourceProvider == "usda" }
 
         database.transaction {
             if (existingFood == null) {
-                database.foodItemQueries.insert(
+                database.foodItemQueries.insertWithIdentity(
                     id = item.id,
                     name = cleanedName,
                     brand = cleanedBrand,
                     description = cleanedDescription,
+                    sourceFdcId = sourceFdcId,
+                    sourceProvider = sourceProvider,
+                    sourceItemId = sourceItemId,
                     defaultPortionId = null,
                     updated_at = updatedAt
                 )
@@ -463,10 +479,13 @@ class FoodJournalRepository(
             )
             synchronizeFoodCodes(item.id, codes, updatedAt)
 
-            database.foodItemQueries.update(
+            database.foodItemQueries.updateWithIdentity(
                 name = cleanedName,
                 brand = cleanedBrand,
                 description = cleanedDescription,
+                sourceFdcId = sourceFdcId,
+                sourceProvider = sourceProvider,
+                sourceItemId = sourceItemId,
                 defaultPortionId = savePlan.defaultPortionId,
                 updated_at = updatedAt,
                 id = item.id
@@ -546,7 +565,8 @@ class FoodJournalRepository(
                     provenanceId = if (isNewBuiltInFood) {
                         DefaultNutrientData.BUILT_IN_PROVENANCE_ID
                     } else {
-                        DefaultNutrientData.USER_PROVENANCE_ID
+                        portion.nutrients.firstOrNull { it.nutrientTypeId == typeId }?.provenanceId
+                            ?: DefaultNutrientData.USER_PROVENANCE_ID
                     },
                     updated_at = updatedAt
                 )
@@ -772,7 +792,9 @@ class FoodJournalRepository(
             portions = portions,
             lastUsedPortionId = database.mealEntryQueries
                 .selectLastUsedFoodPortionId(item.id)
-                .executeAsOneOrNull()
+                .executeAsOneOrNull(),
+            sourceProvider = item.sourceProvider ?: item.sourceFdcId?.let { "usda" },
+            sourceItemId = item.sourceItemId ?: item.sourceFdcId
         )
     }
 

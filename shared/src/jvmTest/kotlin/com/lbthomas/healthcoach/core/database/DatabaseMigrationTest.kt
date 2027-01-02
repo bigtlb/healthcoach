@@ -35,6 +35,34 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrationFromV7PreservesUsdaSourceIdentity() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        driver.execute(
+            null,
+            "CREATE TABLE foodItem (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, brand TEXT, description TEXT, defaultPortionId TEXT, updated_at INTEGER NOT NULL, sourceFdcId TEXT)",
+            0
+        )
+        driver.execute(
+            null,
+            "INSERT INTO foodItem (id, name, updated_at, sourceFdcId) VALUES ('legacy-food', 'Legacy USDA food', 10, 'fdc-123')",
+            0
+        )
+
+        Database.Schema.migrate(driver, 7L, 8L)
+
+        val identity = driver.executeQuery(
+            null,
+            "SELECT sourceProvider, sourceItemId FROM foodItem WHERE id = 'legacy-food'",
+            { cursor ->
+                QueryResult.Value(if (cursor.next().value) cursor.getString(0) to cursor.getString(1) else null)
+            },
+            0,
+            null
+        ).value
+        assertEquals("usda" to "fdc-123", identity)
+    }
+
+    @Test
     fun testFoodCatalogSeedUpdatesExistingRowsWithoutDeletingLocalOnlyRows() {
         val seedDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         val targetDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
@@ -289,13 +317,13 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    fun testSchemaVersionIsSevenOnCreation() {
+    fun testSchemaVersionIsEightOnCreation() {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-        assertEquals(7L, Database.Schema.version)
+        assertEquals(8L, Database.Schema.version)
 
         Database.Schema.create(driver)
         setDbVersion(driver, Database.Schema.version)
-        assertEquals(7L, getDbVersion(driver))
+        assertEquals(8L, getDbVersion(driver))
     }
 
     @Test

@@ -50,6 +50,7 @@ object LoggingConfig {
     val clientLogger: Logger = Logger.withTag("P2P-Client")
     val discoveryLogger: Logger = Logger.withTag("P2P-Discovery")
     val syncLogger: Logger = Logger.withTag("SyncEngine")
+    val onlineFoodLogger: Logger = Logger.withTag("OnlineFoodSearch")
 
     init {
         Logger.setMinSeverity(minSeverity)

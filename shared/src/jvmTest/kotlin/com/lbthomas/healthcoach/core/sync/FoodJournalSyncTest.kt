@@ -57,12 +57,14 @@ class FoodJournalSyncTest {
     @Test
     fun testFoodItemSyncHandlers() {
         // Insert master food on dbA
-        dbA.foodItemQueries.insertWithSource(
+        dbA.foodItemQueries.insertWithIdentity(
             id = "food-1",
             name = "Oatmeal",
             brand = "Quaker",
             description = "Rolled oats",
             sourceFdcId = "sr-test-171688",
+            sourceProvider = "usda",
+            sourceItemId = "sr-test-171688",
             defaultPortionId = null,
             updated_at = 1000L
         )
@@ -77,14 +79,18 @@ class FoodJournalSyncTest {
         assertEquals("Oatmeal", foodOnB.name)
         assertEquals("Rolled oats", foodOnB.description)
         assertEquals("sr-test-171688", foodOnB.sourceFdcId)
+        assertEquals("usda", foodOnB.sourceProvider)
+        assertEquals("sr-test-171688", foodOnB.sourceItemId)
 
         // Delete on dbA in 3-way merge
-        dbBase.foodItemQueries.insertWithSource(
+        dbBase.foodItemQueries.insertWithIdentity(
             id = "food-1",
             name = "Oatmeal",
             brand = "Quaker",
             description = "Rolled oats",
             sourceFdcId = "sr-test-171688",
+            sourceProvider = "usda",
+            sourceItemId = "sr-test-171688",
             defaultPortionId = null,
             updated_at = 1000L
         )

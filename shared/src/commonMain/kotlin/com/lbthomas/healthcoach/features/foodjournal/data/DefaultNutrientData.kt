@@ -37,6 +37,7 @@ object DefaultNutrientData {
     const val USER_PROVENANCE_ID = "provenance-user"
     const val BUILT_IN_PROVENANCE_ID = "provenance-built-in"
     const val USDA_PROVENANCE_ID = "provenance-usda-fdc"
+    const val OPEN_FOOD_FACTS_PROVENANCE_ID = "provenance-open-food-facts"
     const val ENERGY_TYPE_ID = "nutrient-energy"
     const val ENERGY_UNIT_ID = "nutrient-unit-kcal"
 
@@ -110,7 +111,7 @@ object DefaultNutrientData {
 
     val Provenance = listOf(
         DefaultNutritionProvenanceDef(USER_PROVENANCE_ID, "USER", "User"),
-        DefaultNutritionProvenanceDef("provenance-open-food-facts", "OPEN_FOOD_FACTS", "Open Food Facts"),
+        DefaultNutritionProvenanceDef(OPEN_FOOD_FACTS_PROVENANCE_ID, "OPEN_FOOD_FACTS", "Open Food Facts"),
         DefaultNutritionProvenanceDef("provenance-usda-fdc", "USDA_FOODDATA_CENTRAL", "USDA FoodData Central"),
         DefaultNutritionProvenanceDef(BUILT_IN_PROVENANCE_ID, "BUILT_IN", "Built-in data")
     )

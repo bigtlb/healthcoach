@@ -1,0 +1,8 @@
+ALTER TABLE foodItem ADD COLUMN sourceProvider TEXT;
+ALTER TABLE foodItem ADD COLUMN sourceItemId TEXT;
+
+UPDATE foodItem
+SET sourceProvider = 'usda', sourceItemId = sourceFdcId
+WHERE sourceFdcId IS NOT NULL;
+
+CREATE INDEX foodItem_source_identity_idx ON foodItem(sourceProvider, sourceItemId);

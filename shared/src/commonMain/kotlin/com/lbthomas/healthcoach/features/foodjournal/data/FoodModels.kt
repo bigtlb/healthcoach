@@ -28,7 +28,9 @@ data class FoodItemData(
     val nutrients: Map<String, Double> = emptyMap(),
     val legacyCodeConflicts: List<String> = emptyList(),
     val portions: List<FoodPortionData> = emptyList(),
-    val lastUsedPortionId: String? = null
+    val lastUsedPortionId: String? = null,
+    val sourceProvider: String? = null,
+    val sourceItemId: String? = null
 ) {
     fun matchesQuery(query: String): Boolean =
         matchesFoodSearchQuery(query, name, brand, description, foodCodes)

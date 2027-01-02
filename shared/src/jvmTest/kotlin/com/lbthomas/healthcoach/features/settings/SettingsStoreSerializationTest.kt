@@ -53,6 +53,9 @@ class SettingsStoreSerializationTest {
 
             val settingsStore = SettingsStore(settingsFile)
             assertTrue(settingsStore.settings.value.bloodPressure.showPulseInGraph)
+            assertTrue(settingsStore.settings.value.onlineSearch.enabled)
+            assertTrue(settingsStore.settings.value.onlineSearch.openFoodFactsEnabled)
+            assertTrue(settingsStore.settings.value.onlineSearch.usdaEnabled)
 
             settingsStore.updateSettings { it.copy(ui = it.ui.copy(windowWidth = 1024)) }
 

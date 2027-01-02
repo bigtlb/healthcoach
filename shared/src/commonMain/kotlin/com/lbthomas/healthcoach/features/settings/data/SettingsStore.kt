@@ -15,6 +15,7 @@ import java.io.File
 open class SettingsStore(private val settingsFile: File) {
     companion object {
         private const val GOOGLE_DRIVE_VISIBLE_FOLDER_MIGRATION_VERSION = 1
+        private const val ONE_HOUR_MILLIS = 3_600_000L
     }
     private val json = Json {
         prettyPrint = true
@@ -112,6 +113,32 @@ open class SettingsStore(private val settingsFile: File) {
         updateSettings { it.copy(peerSync = it.peerSync.copy(localServerHistory = emptyList())) }
     }
 
+    fun recordOnlineSearchRequest(entry: OnlineSearchAuditEntry, day: String) {
+        updateSettings { current ->
+            val previousCount = current.onlineSearch.dailyRequestCounts[entry.host]
+            val requestCount = if (previousCount?.day == day) previousCount.requestCount + 1 else 1
+            val cutoffMillis = entry.timestampMillis - ONE_HOUR_MILLIS
+            current.copy(
+                onlineSearch = current.onlineSearch.copy(
+                    auditEntries = (listOf(entry) + current.onlineSearch.auditEntries)
+                        .take(MAX_ONLINE_SEARCH_AUDIT_ENTRIES),
+                    dailyRequestCounts = current.onlineSearch.dailyRequestCounts + (
+                        entry.host to OnlineSearchDailyRequestCount(day, requestCount)
+                        ),
+                    recentRequestTimestamps = current.onlineSearch.recentRequestTimestamps
+                        .filter { it.timestampMillis in cutoffMillis..entry.timestampMillis } +
+                        OnlineSearchRequestTimestamp(entry.timestampMillis, entry.host)
+                )
+            )
+        }
+    }
+
+    fun clearOnlineSearchAuditHistory() {
+        updateSettings {
+            it.copy(onlineSearch = it.onlineSearch.copy(auditEntries = emptyList()))
+        }
+    }
+
     fun resetSettings() {
         val fresh = ensureInstanceIdentity(SettingsData())
         _settings.value = fresh
@@ -127,4 +154,5 @@ open class SettingsStore(private val settingsFile: File) {
             settingsFile.writeText(json.encodeToString(settingsToSave))
         }
     }
+
 }

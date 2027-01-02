@@ -124,6 +124,13 @@ object AppInfo {
             licenseName = "Public Domain",
             licenseUrl = "https://fdc.nal.usda.gov",
             projectUrl = "https://fdc.nal.usda.gov"
+        ),
+        OpenSourceAttribution(
+            name = "Open Food Facts product data",
+            copyright = "Contains data from Open Food Facts, available under the Open Database License (ODbL) 1.0. Individual product contents are available under the Database Contents License (DbCL) 1.0.",
+            licenseName = "ODbL 1.0 / DbCL 1.0",
+            licenseUrl = "https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side",
+            projectUrl = "https://world.openfoodfacts.org/"
         )
     )
 
