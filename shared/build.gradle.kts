@@ -215,6 +215,8 @@ kotlin {
             implementation(libs.slf4j)
             implementation(libs.jmdns)
             implementation(libs.kotlin.reflect)
+            implementation(libs.javacv)
+            implementation(libs.zxing.core)
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)

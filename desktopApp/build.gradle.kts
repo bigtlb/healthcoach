@@ -6,6 +6,23 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+tasks.named<ProcessResources>("processResources") {
+    from(rootProject.file("OPEN_SOURCE_LICENSES.txt"))
+}
+
+val cameraNativePlatform = (findProperty("camera.nativePlatform") as? String) ?: run {
+    val hostOs = System.getProperty("os.name").lowercase()
+    val hostArch = System.getProperty("os.arch").lowercase()
+    when {
+        hostOs.contains("windows") && hostArch in setOf("amd64", "x86_64") -> "windows-x86_64"
+        hostOs.contains("mac") && hostArch in setOf("aarch64", "arm64") -> "macosx-arm64"
+        hostOs.contains("mac") && hostArch in setOf("amd64", "x86_64") -> "macosx-x86_64"
+        hostOs.contains("linux") && hostArch in setOf("amd64", "x86_64") -> "linux-x86_64"
+        hostOs.contains("linux") && hostArch in setOf("aarch64", "arm64") -> "linux-arm64"
+        else -> throw GradleException("Desktop camera support does not provide packaged natives for $hostOs/$hostArch")
+    }
+}
+
 dependencies {
     implementation(enforcedPlatform(libs.kotlinx.coroutines.bom))
     implementation(project(":shared"))
@@ -21,6 +38,9 @@ dependencies {
     implementation(libs.koin.core)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlin.reflect)
+
+    runtimeOnly("org.bytedeco:javacpp:${libs.versions.javacpp.get()}:$cameraNativePlatform")
+    runtimeOnly("org.bytedeco:ffmpeg:${libs.versions.ffmpeg.get()}:$cameraNativePlatform")
 
     testImplementation(libs.kotlin.test)
 }
@@ -98,6 +118,12 @@ compose.desktop {
                 // macOS needs an .icns file; given a PNG, jpackage silently uses the default Java icon.
                 // scales.icns is generated from scales.svg (art at 824 px on a 1024 px canvas, per Apple's icon grid).
                 iconFile.set(project.file("src/main/resources/scales.icns"))
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSCameraUsageDescription</key>
+                        <string>HealthCoach accesses the camera when you choose to scan a food barcode.</string>
+                    """.trimIndent()
+                }
             }
         }
     }

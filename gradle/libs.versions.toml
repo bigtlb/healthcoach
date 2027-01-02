@@ -31,6 +31,10 @@ playServicesCodeScannerVersion = "16.1.0"
 slf4jVersion = "2.0.20"
 sqlDelightVersion = "2.4.1"
 vicoVersion = "3.3.1"
+javacvVersion = "1.5.12"
+javacpp = "1.5.12"
+ffmpeg = "7.1.1-1.5.12"
+zxingVersion = "3.5.4"
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
@@ -69,6 +73,8 @@ play-services-auth = { module = "com.google.android.gms:play-services-auth", ver
 play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "playServicesCodeScannerVersion" }
 slf4j = { group = "org.slf4j", name = "slf4j-simple", version.ref = "slf4jVersion" }
 jmdns = { group = "org.jmdns", name = "jmdns", version.ref = "jmdnsVersion" }
+javacv = { module = "org.bytedeco:javacv", version.ref = "javacvVersion" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxingVersion" }
 ktor-server-core = { group = "io.ktor", name = "ktor-server-core", version.ref = "ktorVersion" }
 ktor-server-cio = { group = "io.ktor", name = "ktor-server-cio", version.ref = "ktorVersion" }
 ktor-server-content-negotiation = { group = "io.ktor", name = "ktor-server-content-negotiation", version.ref = "ktorVersion" }

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import com.lbthomas.healthcoach.core.di.appModule
 import com.lbthomas.healthcoach.core.di.configurePlatformContext
+import com.lbthomas.healthcoach.core.ui.configureDesktopFfmpegLibraryOverride
 import com.lbthomas.healthcoach.features.settings.SettingsViewModel
 import com.lbthomas.healthcoach.features.settings.data.SettingsStore
 import healthcoach.shared.generated.resources.Res
@@ -40,6 +41,7 @@ import java.io.InputStreamReader
 import kotlin.math.max
 
 fun main() {
+    configureDesktopFfmpegLibraryOverride()
     if (GlobalContext.getOrNull() == null) {
         startKoin {
             configurePlatformContext(null)

@@ -8,6 +8,7 @@ finish-args:
   - --socket=x11
   - --share=ipc
   - --device=dri
+  - --device=all
 
   - --share=network
   - --system-talk-name=org.freedesktop.Avahi

@@ -253,6 +253,14 @@ fun FoodSearchDialog(
                 },
                 isSearchSubmitted = isSearchSubmitted,
                 onAddNewFood = { loadFoodCodes { showCreateFoodDialog = true } },
+                onScanBarcode = { code ->
+                    searchQueryHistory.resetNavigation()
+                    hasAutoSelectedScannedFood = false
+                    viewModel.setSearchQuery(code)
+                    viewModel.clearOnlineSearchResults()
+                    onlineSearchQuery = null
+                    isSearchSubmitted = false
+                },
                 onlineSearchEnabled = onlineSearchEnabled,
                 isOnlineSearchLoading = isOnlineSearchLoading,
                 onOnlineSearch = {

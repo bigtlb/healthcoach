@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.lbthomas.healthcoach.core.ui.BarcodeScanAction
 import com.lbthomas.healthcoach.core.ui.Tooltip
 
 @Composable
@@ -31,6 +32,7 @@ fun FoodSearchHeader(
     onSearchSubmit: () -> Unit,
     isSearchSubmitted: Boolean,
     onAddNewFood: () -> Unit,
+    onScanBarcode: (String) -> Unit,
     onlineSearchEnabled: Boolean,
     isOnlineSearchLoading: Boolean,
     onOnlineSearch: () -> Unit,
@@ -55,6 +57,12 @@ fun FoodSearchHeader(
                 modifier = Modifier.weight(1f, fill = false)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                BarcodeScanAction(
+                    onBarcodeScanned = onScanBarcode,
+                    modifier = Modifier.size(36.dp),
+                    contentDescription = "Scan barcode",
+                    isSmallFab = true
+                )
                 Tooltip("Search Open Food Facts online (Ctrl+Enter / ⌘+Enter)") {
                     FloatingActionButton(
                         onClick = { if (canSearchOnline) onOnlineSearch() },

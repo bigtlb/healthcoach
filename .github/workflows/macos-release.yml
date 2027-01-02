@@ -61,7 +61,7 @@ jobs:
           GOOGLE_CLIENT_SECRET_DESKTOP: ${{ vars.GOOGLE_CLIENT_SECRET_DESKTOP }}
         run: |
           VERSION="${RELEASE_TAG#v}"
-          ./gradlew :desktopApp:packageReleaseDmg -Papp.version="$VERSION" --no-daemon
+          ./gradlew :desktopApp:packageReleaseDmg -Papp.version="$VERSION" -Pcamera.nativePlatform=macosx-arm64 --no-daemon
 
       - name: Stage DMG with release asset name
         id: stage

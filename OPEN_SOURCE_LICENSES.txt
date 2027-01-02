@@ -27,6 +27,10 @@ Kermit Logging Library                      Apache-2.0     https://github.com/to
 SLF4J Simple                                MIT            https://www.slf4j.org/
 Ktor Framework                              Apache-2.0     https://ktor.io/
 JmDNS                                       Apache-2.0     https://github.com/jmdns/jmdns
+JavaCV (desktop camera capture)             Apache-2.0     https://github.com/bytedeco/javacv
+JavaCPP / FFmpeg preset bindings (desktop)   Apache-2.0     https://github.com/bytedeco/javacpp-presets
+ZXing Core (desktop barcode decode)          Apache-2.0     https://github.com/zxing/zxing
+FFmpeg native libraries (desktop only)       LGPL-2.1-or-later https://ffmpeg.org/legal.html
 Outfit Font Family                          SIL OFL 1.1    https://github.com/Omnibus-Type/Outfit
 Inter Font Family                           SIL OFL 1.1    https://rsms.me/inter/
 Open Food Facts product data                 ODbL 1.0 / DbCL 1.0 https://world.openfoodfacts.org/
@@ -97,6 +101,26 @@ THIRD-PARTY NOTICES & COPYRIGHT STATEMENTS
     under the Open Database License 1.0 (ODbL). Individual product contents are
     available under the Database Contents License 1.0 (DbCL). License information:
     https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/license-be-on-the-legal-side
+
+15. Desktop Barcode Scanning and FFmpeg Libraries
+    JavaCV and the JavaCPP FFmpeg preset bindings are licensed under the Apache
+    License, Version 2.0. ZXing Core is licensed under the Apache License,
+    Version 2.0. These components are used by desktop builds only; Android uses
+    Google ML Kit for barcode scanning.
+
+    The desktop application dynamically links the FFmpeg 7.1.1 native libraries
+    from Bytedeco's JavaCPP Presets release 1.5.12. FFmpeg is licensed under the
+    GNU Lesser General Public License, version 2.1 or (at your option) any later
+    version. The LGPL text, matching platform library files, corresponding
+    FFmpeg and Bytedeco preset source/build inputs, and SHA-256 manifest are
+    provided in the version-matched
+    HealthCoach-<version>-ffmpeg-library-bundle.zip attached to each GitHub
+    release. The FFmpeg license is also available at:
+    https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+
+    Replacement instructions and supported per-user library paths are in the
+    bundle's README. The FFmpeg files are dynamically linked and may be replaced
+    with compatible modified versions; use the complete matching library set.
 
 ================================================================================
 FULL LICENSE TEXTS

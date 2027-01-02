@@ -46,3 +46,9 @@
 # JmDNS / Zeroconf
 -keep class javax.jmdns.** { *; }
 -dontwarn javax.jmdns.**
+
+# JavaCV and FFmpeg desktop camera bindings
+-keep class org.bytedeco.javacv.** { *; }
+-keep class org.bytedeco.ffmpeg.** { *; }
+-dontwarn org.bytedeco.**
+-dontwarn com.sun.jna.**

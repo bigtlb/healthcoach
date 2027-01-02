@@ -55,7 +55,7 @@ jobs:
         run: ./gradlew check test --no-daemon
 
       - name: Build Representative Release Packages (Linux DEB & Android APK)
-        run: ./gradlew :desktopApp:packageReleaseDeb :androidApp:assembleRelease --no-daemon
+        run: ./gradlew :desktopApp:packageReleaseDeb :androidApp:assembleRelease -Pcamera.nativePlatform=linux-x86_64 --no-daemon
 
       - name: Upload Test & Lint Reports
         if: failure()

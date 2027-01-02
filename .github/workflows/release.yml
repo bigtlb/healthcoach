@@ -43,7 +43,7 @@ jobs:
           GOOGLE_CLIENT_ID_DESKTOP: ${{ vars.GOOGLE_CLIENT_ID_DESKTOP }}
           GOOGLE_CLIENT_SECRET_DESKTOP: ${{ vars.GOOGLE_CLIENT_SECRET_DESKTOP }}
         shell: bash
-        run: ./gradlew :desktopApp:packageReleaseMsi :desktopApp:createReleaseDistributable --no-daemon
+        run: ./gradlew :desktopApp:packageReleaseMsi :desktopApp:createReleaseDistributable -Pcamera.nativePlatform=windows-x86_64 --no-daemon
 
       - name: Code Sign Windows Binaries
         if: env.WINDOWS_SIGNING_CERT_BASE64 != ''
@@ -266,7 +266,7 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          ./gradlew :desktopApp:packageReleaseDeb :desktopApp:packageReleaseRpm :desktopApp:packageFlatpakBundle :androidApp:assembleRelease :androidApp:bundleRelease --no-daemon
+          ./gradlew :desktopApp:packageReleaseDeb :desktopApp:packageReleaseRpm :desktopApp:packageFlatpakBundle :androidApp:assembleRelease :androidApp:bundleRelease -Pcamera.nativePlatform=linux-x86_64 --no-daemon
 
       - name: Verify RPM AppStream metadata
         run: |
@@ -314,6 +314,9 @@ jobs:
             VERSION="${TAG#v}"
           fi
           echo "Detected release version for Android packaging: $VERSION"
+
+          # Include the exact runtime FFmpeg libraries and their corresponding source/build inputs.
+          python3 scripts/create_ffmpeg_release_bundle.py --release-version "$VERSION" --output-dir staging
           
           # Create portable Linux tarball for Flathub
           cp desktopApp/src/main/resources/scales.png desktopApp/build/compose/binaries/main-release/app/HealthCoach/scales.png
