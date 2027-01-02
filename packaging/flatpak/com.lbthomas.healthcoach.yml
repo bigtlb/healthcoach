@@ -27,8 +27,8 @@ modules:
       - install -D -m 0644 com.lbthomas.healthcoach.metainfo.xml /app/share/metainfo/com.lbthomas.healthcoach.metainfo.xml
     sources:
       - type: archive
-        url: https://github.com/bigtlb/healthcoach/releases/download/v0.11.5/HealthCoach-0.11.5-linux-x64.tar.gz
-        sha256: 56e8f5beba4619b8c136e5ea7d237fb9652d6d557d19185acfc36055e8cffb78
+        url: https://github.com/bigtlb/healthcoach/releases/download/v0.12.0/HealthCoach-0.12.0-linux-x64.tar.gz
+        sha256: 902cd9c58b65b24e334faaac6519367c22e42c31476c50991383d7380854f3b4
         only-arches:
           - x86_64
 
