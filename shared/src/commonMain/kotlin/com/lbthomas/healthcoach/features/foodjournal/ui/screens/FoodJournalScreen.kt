@@ -248,8 +248,8 @@ fun FoodJournalScreen(
                                 targetMealTime = MealTime.BREAKFAST
                                 showSearchAndLogDialog = true
                             },
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.size(36.dp)
                         ) {

@@ -82,8 +82,8 @@ actual fun BarcodeScanAction(
             onClick = startScan,
             modifier = accessibleModifier,
             shape = RoundedCornerShape(12.dp),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+            containerColor = MaterialTheme.colorScheme.secondary,
+            contentColor = MaterialTheme.colorScheme.onSecondary
         ) {
             BarcodeGlyph(20.dp)
         }

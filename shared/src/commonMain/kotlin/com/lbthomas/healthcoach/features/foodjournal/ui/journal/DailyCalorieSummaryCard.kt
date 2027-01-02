@@ -99,7 +99,7 @@ fun DailyCalorieSummaryCard(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.elevatedCardColors(
             containerColor = if (isOverBudget) {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                MaterialTheme.colorScheme.errorContainer
             } else {
                 MaterialTheme.colorScheme.surfaceVariant
             }
