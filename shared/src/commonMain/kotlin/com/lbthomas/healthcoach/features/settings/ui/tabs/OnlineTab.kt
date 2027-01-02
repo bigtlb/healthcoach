@@ -2,6 +2,7 @@ package com.lbthomas.healthcoach.features.settings.ui.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
@@ -78,6 +80,11 @@ internal fun OnlineTabContent(settings: SettingsData, settingsViewModel: Setting
                         }
                     }
                 )
+                Text(
+                    text = "Online lookups run only when you tap the cloud button.\nFood data remains in your local library.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 SettingSwitchRow(
                     text = "Open Food Facts",
                     checked = settings.onlineSearch.openFoodFactsEnabled,
@@ -102,33 +109,28 @@ internal fun OnlineTabContent(settings: SettingsData, settingsViewModel: Setting
                 TextButton(onClick = { uriHandler.openUri(USDA_FOOD_DATA_CENTRAL_URL) }) {
                     Text("USDA FoodData Central website")
                 }
-                Text(
-                    text = "Online lookups run only when you tap the cloud button. Food data remains in your local library.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = buildAnnotatedString {
-                        append("When ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("USDA")
-                        }
-                        append(" API Key is left blank ")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("DEMO_KEY")
-                        }
-                        append(" is used to provide a small number of calls per IP address.\n\n")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("Hourly limit: 30 requests per hour")
-                        }
-                        append("\n")
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
-                            append("Daily limit: 50 requests per day")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = buildAnnotatedString {
+                            append("When ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append("USDA")
+                            }
+                            append(" API Key is left blank ")
+                            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                append("DEMO_KEY")
+                            }
+                            append(" is used to provide a small number of calls per IP address.")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        RateLimitRow("DEMO Key Hourly limit:", "30 per hour")
+                        RateLimitRow("DEMO Key Daily limit:", "50 per hour")
+                    }
+                    RateLimitRow("With your API Key:", "1000 per hour")
+                }
                 OutlinedTextField(
                     value = settings.onlineSearch.usdaApiKey,
                     onValueChange = { apiKey ->
@@ -139,10 +141,10 @@ internal fun OnlineTabContent(settings: SettingsData, settingsViewModel: Setting
                     label = { Text("USDA API key") },
                     placeholder = { Text(USDA_DEMO_KEY) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().padding(end = 32.dp)
                 )
                 Text(
-                    text = "Request a free key, then paste it here. If this field is blank, HealthCoach uses DEMO_KEY. The key stays in local settings and is excluded from search logs.",
+                    text = "Request a free key from the link below, then paste it here.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -218,6 +220,28 @@ internal fun OnlineTabContent(settings: SettingsData, settingsViewModel: Setting
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RateLimitRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
