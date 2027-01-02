@@ -58,3 +58,6 @@
 -dontwarn org.bytedeco.**
 -dontwarn android.**
 -dontwarn com.sun.jna.**
+
+# ZXing stores result metadata in an EnumMap, so preserve this enum's constants.
+-keep enum com.google.zxing.ResultMetadataType { *; }

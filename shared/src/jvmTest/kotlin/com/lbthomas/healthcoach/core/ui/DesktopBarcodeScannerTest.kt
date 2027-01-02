@@ -2,6 +2,8 @@ package com.lbthomas.healthcoach.core.ui
 
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
+import com.google.zxing.Result as ZxingResult
+import com.google.zxing.ResultMetadataType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -65,6 +67,31 @@ class DesktopBarcodeScannerTest {
             decodeBarcodeImageWithContrastFallback(image) { usedContrastFallback = true }
         )
         assertFalse(usedContrastFallback)
+    }
+
+    @Test
+    fun `ZXing result metadata accepts enum keys`() {
+        val result = ZxingResult("012345678905", null, null, BarcodeFormat.UPC_A)
+
+        result.putMetadata(ResultMetadataType.UPC_EAN_EXTENSION, "12345")
+
+        assertEquals("12345", result.resultMetadata[ResultMetadataType.UPC_EAN_EXTENSION])
+    }
+
+    @Test
+    fun `decoder runtime exception is reported without failing the frame`() {
+        var reportedFailure: RuntimeException? = null
+        var reset = false
+
+        assertNull(
+            decodeBarcodeResultSafely(
+                decode = { throw NullPointerException("ZXing metadata initialization failed") },
+                reset = { reset = true },
+                onDecodeFailure = { reportedFailure = it }
+            )
+        )
+        assertEquals("ZXing metadata initialization failed", reportedFailure?.message)
+        assertTrue(reset)
     }
 
     @Test

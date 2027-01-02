@@ -9,6 +9,7 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.NotFoundException
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.Result as ZxingResult
 import com.google.zxing.common.HybridBinarizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -84,42 +85,61 @@ internal fun enumerateDesktopCameraDevices(osName: String = System.getProperty("
 
 internal fun decodeBarcodeImage(
     image: BufferedImage,
-    reader: MultiFormatReader = createBarcodeReader()
+    reader: MultiFormatReader = createBarcodeReader(),
+    onDecodeFailure: (RuntimeException) -> Unit = {}
 ): String? {
     val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-    return decodeBarcodePixels(image.width, image.height, pixels, reader)
+    return decodeBarcodePixels(image.width, image.height, pixels, reader, onDecodeFailure)
 }
 
 internal fun decodeBarcodeImageWithContrastFallback(
     image: BufferedImage,
     reader: MultiFormatReader = createBarcodeReader(),
+    onDecodeFailure: (RuntimeException) -> Unit = {},
     onContrastFallback: () -> Unit = {}
 ): String? {
     val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-    decodeBarcodePixels(image.width, image.height, pixels, reader)?.let { return it }
+    var decodeFailed = false
+    val reportDecodeFailure: (RuntimeException) -> Unit = {
+        decodeFailed = true
+        onDecodeFailure(it)
+    }
+    decodeBarcodePixels(image.width, image.height, pixels, reader, reportDecodeFailure)?.let { return it }
 
-    if (!normalizeBarcodeContrast(pixels)) return null
+    if (decodeFailed || !normalizeBarcodeContrast(pixels)) return null
     onContrastFallback()
-    return decodeBarcodePixels(image.width, image.height, pixels, reader)
+    return decodeBarcodePixels(image.width, image.height, pixels, reader, reportDecodeFailure)
 }
 
 private fun decodeBarcodePixels(
     width: Int,
     height: Int,
     pixels: IntArray,
-    reader: MultiFormatReader
+    reader: MultiFormatReader,
+    onDecodeFailure: (RuntimeException) -> Unit
 ): String? {
     val luminance = RGBLuminanceSource(width, height, pixels)
-    return try {
-        reader.decodeWithState(BinaryBitmap(HybridBinarizer(luminance)))
-            .text
-            .trim()
-            .takeIf(String::isNotEmpty)
-    } catch (_: NotFoundException) {
-        null
-    } finally {
-        reader.reset()
-    }
+    val bitmap = BinaryBitmap(HybridBinarizer(luminance))
+    return decodeBarcodeResultSafely(
+        decode = { reader.decodeWithState(bitmap) },
+        reset = reader::reset,
+        onDecodeFailure = onDecodeFailure
+    )
+}
+
+internal fun decodeBarcodeResultSafely(
+    decode: () -> ZxingResult,
+    reset: () -> Unit,
+    onDecodeFailure: (RuntimeException) -> Unit = {}
+): String? = try {
+    decode().text.trim().takeIf(String::isNotEmpty)
+} catch (_: NotFoundException) {
+    null
+} catch (failure: RuntimeException) {
+    onDecodeFailure(failure)
+    null
+} finally {
+    reset()
 }
 
 private fun normalizeBarcodeContrast(pixels: IntArray): Boolean {
@@ -205,6 +225,7 @@ internal suspend fun scanDesktopCamera(
     var autoDecodeAttemptCount = 0
     var manualCaptureCount = 0
     var contrastFallbackCount = 0
+    var decodeFailureCount = 0
     var terminationReason = "scan loop stopped"
     try {
         cameraLogger.i("Desktop camera opened: ${device.description} (${device.inputFormat}).")
@@ -221,10 +242,20 @@ internal suspend fun scanDesktopCamera(
             val barcode = if (shouldDecode) {
                 decodeAttemptCount++
                 if (autoScan) autoDecodeAttemptCount++
-                decodeBarcodeImageWithContrastFallback(image, reader) {
-                    contrastFallbackCount++
-                    usedContrastFallback = true
-                }
+                decodeBarcodeImageWithContrastFallback(
+                    image = image,
+                    reader = reader,
+                    onContrastFallback = {
+                        contrastFallbackCount++
+                        usedContrastFallback = true
+                    },
+                    onDecodeFailure = { failure ->
+                        decodeFailureCount++
+                        if (decodeFailureCount == 1) {
+                            cameraLogger.e("Barcode decoder failed for a frame; continuing camera scan.", failure)
+                        }
+                    }
+                )
             } else null
 
             if (captureRequested) {
@@ -271,7 +302,8 @@ internal suspend fun scanDesktopCamera(
         runCatching { converter.close() }
         cameraLogger.i(
             "Desktop camera closed reason=$terminationReason frames=$frameNumber " +
-                "decodeAttempts=$decodeAttemptCount manualCaptures=$manualCaptureCount."
+                "decodeAttempts=$decodeAttemptCount manualCaptures=$manualCaptureCount " +
+                "decodeFailures=$decodeFailureCount."
         )
     }
 }
